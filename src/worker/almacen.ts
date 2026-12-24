@@ -13,11 +13,15 @@ export interface PaginaMensajes {
   mensajes: Mensaje[];
   danados: number;
   camposDesconocidos: string[];
+  /** La página enlaza con otra que no está entre los archivos cargados. */
+  faltaSiguiente?: boolean;
 }
 
-/** De dónde salen los mensajes: lotes del JSON o, en la fase 2, los archivos `messagesN.html`. */
+/** De dónde salen los mensajes: lotes del JSON o archivos `messagesN.html`. */
 export interface FuentePaginas {
   readonly paginas: number;
+  /** Se sabe que faltan mensajes sin necesidad de leer. */
+  readonly incompleta?: boolean;
   leer(pagina: number): Promise<PaginaMensajes>;
 }
 
@@ -51,7 +55,7 @@ export class AlmacenChat {
     opciones: { senal?: AbortSignal | undefined; alProgresar?: ((hechos: number, total: number) => void) | undefined } = {},
   ): Promise<AlmacenChat> {
     const almacen = new AlmacenChat(fuente);
-    const ficha = new Ficha();
+    const ficha = new Ficha(fuente.incompleta ?? false);
     for (let p = 0; p < fuente.paginas; p++) {
       comprobarCancelacion(opciones.senal);
       const pagina = await fuente.leer(p);
@@ -126,6 +130,11 @@ class Ficha {
   private danados = 0;
   private sinZona = 0;
   private readonly campos = new Map<string, number>();
+  private faltanPaginas: boolean;
+
+  constructor(faltanPaginas: boolean) {
+    this.faltanPaginas = faltanPaginas;
+  }
 
   anotar(m: Mensaje): void {
     this.mensajes++;
@@ -147,7 +156,8 @@ class Ficha {
     } else this.participantes.set(clave, { id, nombre, mensajes: 1 });
   }
 
-  anotarPagina({ danados, camposDesconocidos }: PaginaMensajes): void {
+  anotarPagina({ danados, camposDesconocidos, faltaSiguiente }: PaginaMensajes): void {
+    if (faltaSiguiente) this.faltanPaginas = true;
     this.danados += danados;
     for (const c of camposDesconocidos) this.campos.set(c, (this.campos.get(c) ?? 0) + 1);
   }
@@ -166,6 +176,7 @@ class Ficha {
     const avisar = (codigo: CodigoAviso, cantidad: number, detalle?: string[]) => {
       if (cantidad > 0) avisos.push(detalle ? { codigo, cantidad, detalle } : { codigo, cantidad });
     };
+    avisar('faltan_paginas', Number(this.faltanPaginas));
     avisar('mensajes_danados', this.danados);
     avisar('mensajes_no_admitidos', this.noAdmitidos);
     avisar('rutas_rechazadas', estados.ruta_rechazada ?? 0);

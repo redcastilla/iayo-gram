@@ -5,6 +5,9 @@ import type { ArchivoSuelto } from '../../src/fuentes/coleccion.ts';
 import { Servicio, type Origen, type Progreso } from '../../src/worker/servicio.ts';
 import { aJson, chat, chatGrande, cuenta, mensaje } from '../sinteticos/generador.ts';
 
+/** Estos tests solo abren JSON. */
+const interprete = { pagina: async () => null, indice: async () => null };
+
 const suelto = (ruta: string, contenido = 'x'): ArchivoSuelto => ({
   ruta,
   archivo: new File([contenido], ruta.split('/').at(-1)!),
@@ -43,7 +46,7 @@ describe('abrir una exportación', () => {
     ['carpeta', async () => carpeta(CON_ADJUNTOS)],
     ['ZIP', () => zip(CON_ADJUNTOS)],
   ])('%s: relaciona los adjuntos con sus archivos', async (_nombre, origen) => {
-    const servicio = new Servicio();
+    const servicio = new Servicio(interprete);
     const { chats, archivos } = await servicio.abrir(await origen());
     expect(archivos).toBe(4);
     expect(chats).toEqual([
@@ -65,13 +68,13 @@ describe('abrir una exportación', () => {
   });
 
   it('abre solo result.json, sin adjuntos', async () => {
-    const servicio = new Servicio();
+    const servicio = new Servicio(interprete);
     await servicio.abrir(origenDe([suelto('result.json', CON_ADJUNTOS['Chat/result.json'])]));
     expect((await servicio.abrirChat('0-0')).estados).toMatchObject({ no_encontrado: 3 });
   });
 
   it('abre una cuenta completa y chats sin nombre', async () => {
-    const servicio = new Servicio();
+    const servicio = new Servicio(interprete);
     const { chats } = await servicio.abrir(
       carpeta({
         'result.json': aJson(
@@ -91,19 +94,19 @@ describe('abrir una exportación', () => {
   });
 
   it('con JSON y HTML usa el JSON y lo avisa', async () => {
-    const { chats, avisos } = await new Servicio().abrir(carpeta({ ...CON_ADJUNTOS, 'Chat/messages.html': '<html>' }));
+    const { chats, avisos } = await new Servicio(interprete).abrir(carpeta({ ...CON_ADJUNTOS, 'Chat/messages.html': '<html>' }));
     expect(chats).toHaveLength(1);
     expect(avisos).toEqual([{ codigo: 'tambien_html', cantidad: 1 }]);
   });
 
   it('avisa si el JSON está cortado', async () => {
     const json = CON_ADJUNTOS['Chat/result.json'];
-    const { avisos } = await new Servicio().abrir(carpeta({ 'result.json': json.slice(0, -40) }));
+    const { avisos } = await new Servicio(interprete).abrir(carpeta({ 'result.json': json.slice(0, -40) }));
     expect(avisos).toEqual([{ codigo: 'json_incompleto', cantidad: 1 }]);
   });
 
   it('descarta las rutas peligrosas de un ZIP sin perder el resto', async () => {
-    const { archivos, avisos } = await new Servicio().abrir(
+    const { archivos, avisos } = await new Servicio(interprete).abrir(
       await zip({ 'result.json': CON_ADJUNTOS['Chat/result.json'], '../fuera.txt': 'x', '/absoluta.txt': 'x' }),
     );
     expect(archivos).toBe(1);
@@ -114,15 +117,14 @@ describe('abrir una exportación', () => {
 describe('errores', () => {
   it.each<[string, () => Origen | Promise<Origen>]>([
     ['sin_exportacion', () => carpeta({ 'foto.jpg': 'x', 'otra.txt': 'x' })],
-    ['solo_html', () => carpeta({ 'Chat/messages.html': '<html>' })],
     ['json_no_valido', () => carpeta({ 'result.json': 'no es json' })],
-    ['json_sin_chats', () => carpeta({ 'result.json': '{"a":1}' })],
+    ['sin_chats', () => carpeta({ 'result.json': '{"a":1}' })],
     ['zip_danado', () => ({ tipo: 'zip', zip: new File(['esto no es un zip'], 'a.zip') })],
     ['zip_cifrado', () => zip({ 'result.json': '{}' }, 'clave')],
     ['sin_archivos', () => zip({})],
     ['varios_zip', () => origenDe([suelto('a.zip'), suelto('b.zip')])],
   ])('%s', async (codigo, origen) => {
-    await expect((async () => new Servicio().abrir(await origen()))()).rejects.toMatchObject({ codigo });
+    await expect((async () => new Servicio(interprete).abrir(await origen()))()).rejects.toMatchObject({ codigo });
   });
 
   it('un ZIP adjunto dentro de una carpeta no se confunde con la exportación', () => {
@@ -130,7 +132,7 @@ describe('errores', () => {
   });
 
   it('si falla o se cancela, lo abierto antes sigue disponible', async () => {
-    const servicio = new Servicio();
+    const servicio = new Servicio(interprete);
     await servicio.abrir(carpeta(CON_ADJUNTOS));
     await expect(servicio.abrir(carpeta({ 'result.json': '[]' }))).rejects.toMatchObject({ codigo: 'json_no_valido' });
     const control = new AbortController();
@@ -143,7 +145,7 @@ describe('errores', () => {
 describe('chat de 100.000 mensajes', () => {
   it('se abre y da acceso a cualquier tramo', async () => {
     const datos = chatGrande(100_000);
-    const servicio = new Servicio();
+    const servicio = new Servicio(interprete);
     const fases = new Set<Progreso['fase']>();
     const { chats } = await servicio.abrir(carpeta({ 'result.json': aJson(datos) }), {
       alProgresar: (p) => fases.add(p.fase),

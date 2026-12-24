@@ -3,8 +3,9 @@
 Gestor de conversaciones exportadas de Telegram. Todo se procesa en tu equipo: un único archivo HTML, sin
 servidor, sin analítica y sin conexión a internet.
 
-**En desarrollo.** De momento abre exportaciones de Telegram Desktop en formato JSON (carpeta, ZIP o solo
-`result.json`) y muestra la ficha de cada chat.
+**En desarrollo.** De momento abre exportaciones de Telegram Desktop en formato JSON o HTML, de un chat o de la
+cuenta completa (carpeta, ZIP o archivos sueltos), y muestra la ficha de cada chat. Si puedes elegir, exporta en
+JSON: el HTML trae menos datos.
 
 ## Desarrollo
 

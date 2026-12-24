@@ -12,7 +12,8 @@ export const TIPOS_CHAT = [
   'private_channel',
   'public_channel',
 ] as const;
-export type TipoChat = (typeof TIPOS_CHAT)[number] | 'desconocido';
+/** El HTML solo dice «grupo» o «canal», y nada si se exportó un único chat. */
+export type TipoChat = (typeof TIPOS_CHAT)[number] | 'grupo' | 'canal' | 'desconocido';
 
 export interface ResumenChat {
   /** Identificador interno, único entre todo lo cargado. */
@@ -22,7 +23,8 @@ export interface ResumenChat {
   tipo: TipoChat;
   id: string | null;
   abandonado: boolean;
-  mensajes: number;
+  /** `null` si no se sabe hasta abrirlo: un chat suelto en HTML. */
+  mensajes: number | null;
 }
 
 export interface Persona {
@@ -62,6 +64,8 @@ export interface Adjunto extends RefArchivo {
   clase: ClaseAdjunto;
   nombre: string | null;
   tamano: number | null;
+  /** En HTML, el tamaño de los archivos que faltan viene redondeado. */
+  tamanoAproximado: boolean;
   mime: string | null;
   duracion: number | null;
   ancho: number | null;
@@ -119,20 +123,25 @@ export interface Mensaje {
   fecha: number | null;
   /** Minutos respecto a UTC; `null` si la exportación no permite saberlo. */
   desfase: number | null;
+  /** Los mensajes de servicio en HTML no traen la hora: `fecha` solo indica el día. */
+  soloDia: boolean;
   remitente: Persona | null;
   firma: string | null;
   texto: Fragmento[];
   adjuntos: Adjunto[];
   editado: number | null;
-  respuestaA: { id: number; chat: string | null } | null;
-  reenvio: { de: Persona; guardadoDe: string | null } | null;
+  /** `id` es `null` si responde a un mensaje de otro chat que el HTML no identifica. */
+  respuestaA: { id: number | null; chat: string | null } | null;
+  /** La fecha original solo viene en el HTML. */
+  reenvio: { de: Persona; guardadoDe: string | null; fecha: number | null } | null;
   bot: string | null;
   reacciones: Reaccion[];
   encuesta: Encuesta | null;
   tareas: ListaTareas | null;
   contacto: { nombre: string; telefono: string | null } | null;
   ubicacion: { latitud: number; longitud: number; lugar: string | null; direccion: string | null } | null;
-  servicio: { accion: string } | null;
+  /** El HTML no trae la acción, sino la frase ya escrita en inglés. */
+  servicio: { accion: string; texto: string | null } | null;
   botones: Boton[][];
   /** Datos sin tratamiento propio: sorteos, facturas, juegos, bloques enriquecidos y campos nuevos. */
   extra: Record<string, unknown> | null;
@@ -140,6 +149,8 @@ export interface Mensaje {
 
 export type CodigoAviso =
   | 'tambien_html'
+  | 'formato_html'
+  | 'faltan_paginas'
   | 'json_incompleto'
   | 'zip_rutas_rechazadas'
   | 'mensajes_danados'

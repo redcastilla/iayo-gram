@@ -9,7 +9,13 @@ export interface Exportacion {
   tambienHtml: boolean;
 }
 
-const HTML = ['export_results.html', 'messages.html'];
+const INDICE = 'export_results.html';
+/** Si falta la primera página, vale la más baja que haya. */
+const PAGINA = /^messages(\d*)\.html$/;
+const orden = (ruta: string): number => {
+  const nombre = nombreDe(ruta).toLowerCase();
+  return nombre === INDICE ? 0 : Number(PAGINA.exec(nombre)?.[1] || 1);
+};
 
 /**
  * Localiza las exportaciones entre las rutas cargadas. Puede haber varias si se abre la carpeta donde
@@ -22,14 +28,17 @@ export function detectarExportaciones(rutas: string[]): Exportacion[] {
   for (const ruta of rutas) {
     const nombre = nombreDe(ruta).toLowerCase();
     if (nombre === 'result.json') json.set(carpetaDe(ruta), ruta);
-    else if (HTML.includes(nombre)) {
+    else if (nombre === INDICE || PAGINA.test(nombre)) {
       const base = carpetaDe(ruta);
-      if (!html.has(base) || nombre === HTML[0]) html.set(base, ruta);
+      const anterior = html.get(base);
+      if (anterior === undefined || orden(ruta) < orden(anterior)) html.set(base, ruta);
     }
   }
   // Un único archivo suelto puede llamarse de otra forma: «result (1).json».
-  if (json.size === 0 && html.size === 0 && rutas.length === 1 && /\.json$/i.test(rutas[0]!)) {
-    json.set(carpetaDe(rutas[0]!), rutas[0]!);
+  const [unica] = rutas;
+  if (json.size === 0 && html.size === 0 && rutas.length === 1 && unica) {
+    if (/\.json$/i.test(unica)) json.set(carpetaDe(unica), unica);
+    else if (/\.html?$/i.test(unica)) html.set(carpetaDe(unica), unica);
   }
 
   const profundidad = (base: string) => (base === '' ? 0 : base.split('/').length);

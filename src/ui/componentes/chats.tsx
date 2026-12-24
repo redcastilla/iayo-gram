@@ -1,12 +1,7 @@
 import { dia, numero, plural, t } from '../../i18n/indice.ts';
 import type { Aviso, EstadoArchivo, FichaChat, ResumenChat } from '../../modelo/tipos.ts';
 import { Icono } from '../iconos.tsx';
-
-export function nombreDeChat(chat: ResumenChat): string {
-  if (chat.nombre) return chat.nombre;
-  const propios = ['saved_messages', 'replies', 'verification_codes', 'desconocido'];
-  return propios.includes(chat.tipo) ? t.tipos[chat.tipo] : t.sinNombre;
-}
+import { GRUPOS, SIN_FILTRO, filtrarChats, grupoDe, nombreDeChat, type Filtro, type Grupo, type Orden } from '../selector.ts';
 
 export function Avisos({ avisos }: { avisos: Aviso[] }) {
   if (!avisos.length) return null;
@@ -22,22 +17,97 @@ export function Avisos({ avisos }: { avisos: Aviso[] }) {
   );
 }
 
-export function ListaChats({ chats, alAbrir }: { chats: ResumenChat[]; alAbrir: (chat: ResumenChat) => void }) {
+export function SelectorChats({
+  chats,
+  filtro,
+  alFiltrar,
+  alAbrir,
+}: {
+  chats: ResumenChat[];
+  filtro: Filtro;
+  alFiltrar: (filtro: Filtro) => void;
+  alAbrir: (chat: ResumenChat) => void;
+}) {
+  const cantidades = new Map<Grupo, number>();
+  for (const chat of chats) cantidades.set(grupoDe(chat), (cantidades.get(grupoDe(chat)) ?? 0) + 1);
+  const grupos = GRUPOS.filter((g) => cantidades.has(g));
+  const visibles = filtrarChats(chats, filtro);
+  const filtrado = filtro.busqueda.trim() !== '' || filtro.grupo !== 'todos';
+  const opciones: [Filtro['grupo'], string, number][] = [
+    ['todos', t.selector.todos, chats.length],
+    ...grupos.map((g): [Grupo, string, number] => [g, t.selector.grupos[g], cantidades.get(g)!]),
+  ];
   return (
-    <ul class="lista-chats" data-prueba="chats">
-      {chats.map((chat) => (
-        <li key={chat.clave}>
-          <button type="button" onClick={() => alAbrir(chat)}>
-            <span class="chat-nombre">{nombreDeChat(chat)}</span>
-            <span class="tenue">
-              {t.tipos[chat.tipo]}
-              {chat.abandonado && ` · ${t.abandonado}`}
-            </span>
-            <span class="chat-cantidad">{plural(t.mensajes, chat.mensajes)}</span>
+    <section class="selector" aria-label={t.exportacion}>
+      <div class="filtros">
+        <label class="campo buscar">
+          <span>{t.selector.buscar}</span>
+          <input
+            type="search"
+            data-prueba="buscar-chat"
+            value={filtro.busqueda}
+            onInput={(e) => alFiltrar({ ...filtro, busqueda: e.currentTarget.value })}
+          />
+        </label>
+        <label class="campo">
+          <span>{t.selector.orden}</span>
+          <select
+            data-prueba="orden"
+            value={filtro.orden}
+            onChange={(e) => alFiltrar({ ...filtro, orden: e.currentTarget.value as Orden })}
+          >
+            {(Object.entries(t.selector.ordenes) as [Orden, string][]).map(([valor, texto]) => (
+              <option key={valor} value={valor}>
+                {texto}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {grupos.length > 1 && (
+        <div class="pastillas" role="group" aria-label={t.selector.tipo} data-prueba="grupos">
+          {opciones.map(([grupo, texto, cantidad]) => (
+            <button
+              key={grupo}
+              type="button"
+              aria-pressed={filtro.grupo === grupo}
+              onClick={() => alFiltrar({ ...filtro, grupo })}
+            >
+              {texto} <span class="cantidad">{numero(cantidad)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p class="tenue" role="status" data-prueba="resultado">
+        {filtrado ? plural(t.selector.resultado, visibles.length) : ''}
+      </p>
+      {visibles.length ? (
+        <ul class="lista-chats" data-prueba="chats">
+          {visibles.map((chat) => (
+            <li key={chat.clave}>
+              <button type="button" onClick={() => alAbrir(chat)}>
+                <span class="chat-nombre">{nombreDeChat(chat)}</span>
+                <span class="tenue">
+                  {[t.tipos[chat.tipo], chat.abandonado && t.abandonado]
+                    .filter((dato) => dato && dato !== nombreDeChat(chat))
+                    .join(' · ')}
+                </span>
+                {chat.mensajes !== null && (
+                  <span class="chat-cantidad">{plural(t.mensajes, chat.mensajes)}</span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="panel vacio">
+          <p>{t.selector.vacio}</p>
+          <button type="button" class="boton" onClick={() => alFiltrar({ ...SIN_FILTRO, orden: filtro.orden })}>
+            {t.selector.limpiar}
           </button>
-        </li>
-      ))}
-    </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -83,7 +153,7 @@ export function Ficha({ ficha }: { ficha: FichaChat }) {
             <ul class="filas">
               {visibles.map((p) => (
                 <li key={p.id ?? `n:${p.nombre}`}>
-                  <span class="nombre">{p.nombre ?? t.sinNombre}</span>
+                  <span class="nombre">{p.nombre ?? t.sinNombre.cuenta}</span>
                   <span>{numero(p.mensajes)}</span>
                 </li>
               ))}

@@ -149,6 +149,7 @@ function adjunto(clase: ClaseAdjunto, ref: RefArchivo, m: Crudo, datos: Partial<
     ...ref,
     nombre: ref.ruta ? nombreDe(ref.ruta) : null,
     tamano: null,
+    tamanoAproximado: false,
     mime: null,
     duracion: null,
     ancho: numero(m['width']),
@@ -363,6 +364,7 @@ export function normalizarMensaje(m: Crudo, contexto: Contexto): Mensaje {
     clase: servicio ? 'servicio' : tipo === 'unsupported' ? 'no_admitido' : 'mensaje',
     fecha,
     desfase,
+    soloDia: false,
     remitente: servicio ? persona(m['actor'], m['actor_id']) : persona(m['from'], m['from_id']),
     firma: texto(m['author']),
     texto: rico?.texto ?? (entidades.length ? entidades : leerTexto(m['text'], contexto)),
@@ -370,7 +372,7 @@ export function normalizarMensaje(m: Crudo, contexto: Contexto): Mensaje {
     editado: fechas(m['edited'], m['edited_unixtime']).fecha,
     respuestaA: respuesta === null ? null : { id: respuesta, chat: identificador(m['reply_to_peer_id']) },
     reenvio: reenviado
-      ? { de: origen ?? { id: null, nombre: null }, guardadoDe: texto(m['saved_from']) }
+      ? { de: origen ?? { id: null, nombre: null }, guardadoDe: texto(m['saved_from']), fecha: null }
       : null,
     bot: texto(m['via_bot']),
     reacciones: leerReacciones(m['reactions']),
@@ -378,7 +380,7 @@ export function normalizarMensaje(m: Crudo, contexto: Contexto): Mensaje {
     tareas: leerTareas(m['todo_list'], contexto),
     contacto: leerContacto(m['contact_information']),
     ubicacion: leerUbicacion(m),
-    servicio: servicio ? { accion: texto(m['action']) ?? 'unknown' } : null,
+    servicio: servicio ? { accion: texto(m['action']) ?? 'unknown', texto: null } : null,
     botones: leerBotones(m['inline_bot_buttons']),
     // fromEntries define propiedades propias: un campo «__proto__» no altera el prototipo.
     extra: sobrantes.length ? Object.fromEntries(sobrantes) : null,

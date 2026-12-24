@@ -7,9 +7,10 @@ import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts'
 import { pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
 import { BarraProgreso, ZonaCarga } from './componentes/carga.tsx';
-import { Avisos, Ficha, ListaChats, nombreDeChat } from './componentes/chats.tsx';
+import { Avisos, Ficha, SelectorChats } from './componentes/chats.tsx';
 import { Cabecera, Pie } from './componentes/marca.tsx';
 import { Icono } from './iconos.tsx';
+import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
 type Vista =
   | { tipo: 'inicio' }
@@ -19,6 +20,8 @@ type Vista =
 export function App() {
   const [vista, setVista] = useState<Vista>({ tipo: 'inicio' });
   const [progreso, setProgreso] = useState<Progreso | null>(null);
+  // Se conserva al entrar en un chat y volver.
+  const [filtro, setFiltro] = useState<Filtro>(SIN_FILTRO);
   const [error, setError] = useState<CodigoError | null>(null);
   const control = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -65,6 +68,7 @@ export function App() {
     trabajar(async (senal) => {
       const origen = origenDe(await archivos);
       const abierto = await pedir('abrir', { origen }, { senal, alProgresar: setProgreso });
+      setFiltro(SIN_FILTRO);
       return abierto.chats.length === 1
         ? verChat(abierto, abierto.chats[0]!, senal)
         : { tipo: 'chats', abierto };
@@ -119,8 +123,10 @@ export function App() {
             {vista.tipo === 'ficha' ? (
               <Ficha ficha={vista.ficha} />
             ) : (
-              <ListaChats
+              <SelectorChats
                 chats={vista.abierto.chats}
+                filtro={filtro}
+                alFiltrar={setFiltro}
                 alAbrir={(chat) => trabajar((senal) => verChat(vista.abierto, chat, senal))}
               />
             )}

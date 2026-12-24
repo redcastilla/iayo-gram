@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { APP, ATAQUE, CHAT, CUENTA, crearCarpeta, crearZip } from './apoyo.ts';
+import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
 
 /**
  * Prueba el Firefox instalado con su protocolo estándar (WebDriver BiDi), en un perfil temporal. El Firefox
@@ -103,7 +103,7 @@ class Firefox {
   }
 }
 
-test('Firefox abre ZIP y JSON sin usar la red', async ({}, info) => {
+test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
   test.skip(!RUTA, 'Firefox no está instalado');
   const f = await Firefox.abrir(info.outputPath('perfil'));
   try {
@@ -118,6 +118,16 @@ test('Firefox abre ZIP y JSON sin usar la red', async ({}, info) => {
     crearCarpeta(info.outputPath('cuenta'), CUENTA);
     await f.elegir('[data-prueba="archivo"]', info.outputPath('cuenta/result.json'));
     await expect.poll(() => f.texto('chats')).toContain('Vecinos sintéticos');
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('html.zip'), CHAT_HTML));
+    await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
+    expect(await f.texto('mensajes')).toBe('5');
+    expect(await f.texto('tabla-adjuntos')).toContain('Documentos21');
+    expect(await f.evaluar('document.title')).toBe('IAyo Gram');
+
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('cuenta.zip'), CUENTA_HTML));
+    await expect.poll(() => f.texto('chats')).toContain('Canal antiguo');
     // Firefox pide datos propios al arrancar; solo cuentan las peticiones de la página.
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
   } finally {

@@ -1,10 +1,12 @@
 import { coleccionDeArchivos, type ArchivoSuelto, type Coleccion } from '../fuentes/coleccion.ts';
-import { unirRuta } from '../fuentes/rutas.ts';
+import { carpetaDe, nombreDe, unirRuta } from '../fuentes/rutas.ts';
 import { coleccionDeZip } from '../fuentes/zip.ts';
 import { detectarExportaciones, type Exportacion } from '../formatos/detectar.ts';
+import type { Interprete } from '../formatos/html/interprete.ts';
+import { paginasDeHtml, paginasPorCarpeta, resolverEnlace } from '../formatos/html/paginas.ts';
 import { indexarJson, leerLote, lectorDeBlob, type ChatIndexado, type LectorBytes } from '../formatos/json/escaner.ts';
 import { normalizarMensaje } from '../formatos/json/mensajes.ts';
-import { ErrorApp } from '../modelo/errores.ts';
+import { ErrorApp, comprobarCancelacion } from '../modelo/errores.ts';
 import {
   TIPOS_CHAT,
   type Aviso,
@@ -35,11 +37,24 @@ interface ChatCargado {
   fuente: FuentePaginas;
 }
 
+interface ChatHtml {
+  resumen: Omit<ResumenChat, 'clave'>;
+  fuente: FuentePaginas;
+}
+
+/** Basta para leer el nombre del chat sin interpretar la página entera. */
+const CABECERA_HTML = 32 * 1024;
+
 /** Estado de lo cargado. No depende del Worker, para poder probarlo directamente. */
 export class Servicio {
   private coleccion: Coleccion | null = null;
   private chats = new Map<string, ChatCargado>();
   private abierto: { clave: string; almacen: AlmacenChat } | null = null;
+  private readonly interprete: Interprete;
+
+  constructor(interprete: Interprete) {
+    this.interprete = interprete;
+  }
 
   /** Si falla o se cancela, lo que hubiera abierto antes sigue disponible. */
   async abrir(origen: Origen, { senal, alProgresar }: Opciones = {}): Promise<ResultadoAbrir> {
@@ -49,8 +64,9 @@ export class Servicio {
     if (coleccion.cantidad === 0) throw new ErrorApp('sin_archivos');
 
     const exportaciones = detectarExportaciones(coleccion.rutas());
+    if (!exportaciones.length) throw new ErrorApp('sin_exportacion');
     const conJson = exportaciones.filter((e) => e.formato === 'json');
-    if (!conJson.length) throw new ErrorApp(exportaciones.length ? 'solo_html' : 'sin_exportacion');
+    const conHtml = exportaciones.length - conJson.length;
 
     const chats = new Map<string, ChatCargado>();
     const avisos: Aviso[] = [];
@@ -58,8 +74,23 @@ export class Servicio {
     const dobles = conJson.filter((e) => e.tambienHtml).length;
     if (dobles) avisos.push({ codigo: 'tambien_html', cantidad: dobles });
 
+    if (conHtml) avisos.push({ codigo: 'formato_html', cantidad: conHtml });
+
+    const paginas = conHtml ? paginasPorCarpeta(coleccion.rutas()) : new Map<string, string[]>();
     let incompletos = 0;
-    for (const [n, exportacion] of conJson.entries()) {
+    for (const [n, exportacion] of exportaciones.entries()) {
+      comprobarCancelacion(senal);
+      if (exportacion.formato === 'html') {
+        alProgresar?.({ fase: 'indexando', hechos: n, total: exportaciones.length });
+        const encontrados = await this.indexarHtml(exportacion, coleccion, paginas, senal);
+        // Un «messages.html» ajeno no debe impedir abrir las demás exportaciones.
+        if (!encontrados && exportaciones.length === 1) throw new ErrorApp('html_no_valido');
+        encontrados?.forEach(({ resumen, fuente }, i) => {
+          const clave = `${n}-${i}`;
+          chats.set(clave, { resumen: { clave, ...resumen }, fuente });
+        });
+        continue;
+      }
       const blob = await coleccion.obtener(exportacion.principal).obtener({
         ...(senal ? { senal } : {}),
         alProgresar: (hechos, total) => alProgresar?.({ fase: 'descomprimiendo', hechos, total }),
@@ -78,13 +109,69 @@ export class Servicio {
         });
       });
     }
-    if (!chats.size) throw new ErrorApp('json_sin_chats');
+    if (!chats.size) throw new ErrorApp('sin_chats');
     if (incompletos) avisos.push({ codigo: 'json_incompleto', cantidad: incompletos });
 
     this.coleccion = coleccion;
     this.chats = chats;
     this.abierto = null;
     return { chats: [...chats.values()].map((c) => c.resumen), archivos: coleccion.cantidad, avisos };
+  }
+
+  /** `null` si los archivos no son de Telegram Desktop. */
+  private async indexarHtml(
+    { base, principal }: Exportacion,
+    coleccion: Coleccion,
+    paginas: Map<string, string[]>,
+    senal?: AbortSignal,
+  ): Promise<ChatHtml[] | null> {
+    const deCarpeta = (carpetas: string[]) => this.chatsPorCarpeta(carpetas, base, principal, coleccion, paginas, senal);
+    if (nombreDe(principal).toLowerCase() !== 'export_results.html') {
+      const chats = await deCarpeta([base]);
+      return chats.length ? chats : null;
+    }
+    const lista = coleccion.buscar(unirRuta(base, 'lists/chats.html'));
+    const entradas = lista && (await this.interprete.indice(await lista.obtener()));
+    if (!entradas) {
+      const raiz = unirRuta(base, 'chats');
+      return deCarpeta([...paginas.keys()].filter((c) => carpetaDe(c) === raiz).sort());
+    }
+    return entradas.map(({ enlace, ...resumen }) => {
+      const primera = enlace === null ? null : resolverEnlace(enlace, carpetaDe(lista.ruta), base);
+      const suyas = (primera !== null && paginas.get(carpetaDe(primera))) || [];
+      const falta = resumen.mensajes > 0 && (primera === null || !coleccion.buscar(primera));
+      return {
+        resumen: { ...resumen, id: null },
+        fuente: { ...paginasDeHtml(suyas, base, coleccion, this.interprete), incompleta: falta },
+      };
+    });
+  }
+
+  /** Sin lista de chats, el nombre de cada uno está al principio de su primera página. */
+  private async chatsPorCarpeta(
+    carpetas: string[],
+    base: string,
+    principal: string,
+    coleccion: Coleccion,
+    paginas: Map<string, string[]>,
+    senal?: AbortSignal,
+  ): Promise<ChatHtml[]> {
+    const salida: ChatHtml[] = [];
+    for (const carpeta of carpetas) {
+      comprobarCancelacion(senal);
+      const suyas = paginas.get(carpeta) ?? [principal];
+      const primera = suyas[0]!;
+      const pagina = await this.interprete.pagina((await coleccion.obtener(primera).obtener()).slice(0, CABECERA_HTML));
+      if (!pagina) continue;
+      salida.push({
+        resumen: { nombre: pagina.titulo, tipo: 'desconocido', id: null, abandonado: false, mensajes: null },
+        fuente: {
+          ...paginasDeHtml(suyas, base, coleccion, this.interprete),
+          incompleta: /^messages\d+\.html$/i.test(nombreDe(primera)),
+        },
+      });
+    }
+    return salida;
   }
 
   async abrirChat(clave: string, { senal, alProgresar }: Opciones = {}): Promise<FichaChat> {

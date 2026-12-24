@@ -1,7 +1,7 @@
 import { es } from './es.ts';
 
 export const t = es;
-const IDIOMA = 'es-ES';
+export const IDIOMA = 'es-ES';
 
 const formato = new Intl.NumberFormat(IDIOMA, { useGrouping: 'always' });
 const plurales = new Intl.PluralRules(IDIOMA);

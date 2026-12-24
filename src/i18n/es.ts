@@ -1,5 +1,6 @@
 import type { CodigoError } from '../modelo/errores.ts';
 import type { ClaseAdjunto, CodigoAviso, EstadoArchivo, TipoChat } from '../modelo/tipos.ts';
+import type { Grupo, Orden } from '../ui/selector.ts';
 import type { Fase } from '../worker/servicio.ts';
 
 type Plural = { one: string; other: string };
@@ -9,12 +10,12 @@ export const es = {
   subtitulo: 'Gestor de conversaciones exportadas de Telegram',
   inicio: {
     titulo: 'Abre tu exportación de Telegram',
-    texto: 'Un chat o la cuenta completa, exportados con Telegram Desktop en formato JSON.',
+    texto: 'Un chat o la cuenta completa, exportados con Telegram Desktop en formato JSON o HTML.',
     arrastra: 'Arrastra aquí la carpeta o el ZIP',
     suelta: 'Suelta para abrir',
     carpeta: 'Seleccionar carpeta',
-    archivo: 'Seleccionar ZIP o JSON',
-    ayuda: 'Elige la carpeta que contiene «result.json». Si abres solo ese archivo, verás el chat sin adjuntos.',
+    archivo: 'Seleccionar ZIP o archivos',
+    ayuda: 'Elige la carpeta que contiene «result.json» o «messages.html». Si abres solo esos archivos, verás el chat sin adjuntos.',
   },
   local: {
     titulo: 'Todo se queda en tu equipo',
@@ -33,8 +34,19 @@ export const es = {
   chats: { one: '{n} chat', other: '{n} chats' } as Plural,
   mensajes: { one: '{n} mensaje', other: '{n} mensajes' } as Plural,
   archivos: { one: '{n} archivo', other: '{n} archivos' } as Plural,
-  exportacion: 'Exportación abierta',
-  sinNombre: 'Cuenta eliminada',
+  exportacion: 'Chats',
+  selector: {
+    buscar: 'Buscar un chat',
+    tipo: 'Tipo de chat',
+    orden: 'Orden',
+    todos: 'Todos',
+    grupos: { personales: 'Personales', grupos: 'Grupos', canales: 'Canales', bots: 'Bots', otros: 'Otros' } satisfies Record<Grupo, string>,
+    ordenes: { original: 'El de la exportación', nombre: 'Nombre', mensajes: 'Más mensajes' } satisfies Record<Orden, string>,
+    resultado: { one: '{n} chat encontrado', other: '{n} chats encontrados' } as Plural,
+    vacio: 'Ningún chat coincide con la búsqueda.',
+    limpiar: 'Ver todos los chats',
+  },
+  sinNombre: { cuenta: 'Cuenta eliminada', grupo: 'Grupo eliminado', canal: 'Canal eliminado' },
   abandonado: 'Abandonado',
   tipos: {
     saved_messages: 'Mensajes guardados',
@@ -47,7 +59,9 @@ export const es = {
     public_supergroup: 'Supergrupo público',
     private_channel: 'Canal privado',
     public_channel: 'Canal público',
-    desconocido: 'Otro tipo de chat',
+    grupo: 'Grupo',
+    canal: 'Canal',
+    desconocido: 'Chat',
   } satisfies Record<TipoChat, string>,
   ficha: {
     mensajes: 'Mensajes',
@@ -89,6 +103,14 @@ export const es = {
       one: 'La exportación trae JSON y HTML. Se usa el JSON, que es más completo.',
       other: '{n} exportaciones traen JSON y HTML. Se usa el JSON, que es más completo.',
     },
+    formato_html: {
+      one: 'La exportación está en HTML, que trae menos datos que el JSON: no distingue a dos personas con el mismo nombre ni indica qué mensajes se editaron. En «Mensajes guardados», los reenvíos aparecen a nombre de su autor original.',
+      other: '{n} exportaciones están en HTML, que trae menos datos que el JSON: no distingue a dos personas con el mismo nombre ni indica qué mensajes se editaron. En «Mensajes guardados», los reenvíos aparecen a nombre de su autor original.',
+    },
+    faltan_paginas: {
+      one: 'Faltan páginas de esta conversación. Abre la carpeta completa para verla entera.',
+      other: 'Faltan páginas de esta conversación. Abre la carpeta completa para verla entera.',
+    },
     json_incompleto: {
       one: 'El archivo está incompleto, quizá porque la exportación se interrumpió. Se muestra lo que se ha podido leer.',
       other: '{n} archivos están incompletos. Se muestra lo que se ha podido leer.',
@@ -120,15 +142,15 @@ export const es = {
   } satisfies Record<CodigoAviso, Plural>,
   errores: {
     sin_archivos: 'No hay ningún archivo que abrir.',
-    sin_exportacion: 'No se ha encontrado «result.json». Abre la carpeta que creó Telegram Desktop o un ZIP de ella.',
-    solo_html: 'Esta exportación está en formato HTML, que aún no se admite. Repítela en Telegram Desktop con el formato JSON.',
+    sin_exportacion: 'No se ha encontrado «result.json» ni «messages.html». Abre la carpeta que creó Telegram Desktop o un ZIP de ella.',
     carpeta_no_legible: 'El navegador no deja leer la carpeta arrastrada. Usa el botón «Seleccionar carpeta».',
     zip_danado: 'El ZIP está dañado o no es un ZIP.',
     zip_cifrado: 'El ZIP tiene contraseña. Descomprímelo y abre la carpeta.',
     zip_no_admitido: 'Este ZIP está dividido o usa una compresión no admitida. Descomprímelo y abre la carpeta.',
     varios_zip: 'Abre los ZIP de uno en uno.',
     json_no_valido: 'El archivo JSON no es válido.',
-    json_sin_chats: 'El archivo JSON no contiene ningún chat. Puede que no sea una exportación de Telegram.',
+    html_no_valido: 'El archivo HTML no es una exportación de Telegram Desktop.',
+    sin_chats: 'No contiene ningún chat. Puede que no sea una exportación de Telegram.',
     chat_no_encontrado: 'No se ha encontrado ese chat.',
     archivo_no_encontrado: 'No se ha encontrado ese archivo.',
     lectura_fallida: 'No se ha podido leer un archivo. Comprueba que sigue en su sitio y vuelve a abrirlo.',

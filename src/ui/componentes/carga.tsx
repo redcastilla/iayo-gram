@@ -58,7 +58,15 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
         </div>
         <p class="tenue">{t.inicio.ayuda}</p>
         <input ref={carpeta} data-prueba="carpeta" type="file" hidden {...CARPETA} onChange={alCambiar} />
-        <input ref={archivo} data-prueba="archivo" type="file" hidden accept=".zip,.json" onChange={alCambiar} />
+        <input
+          ref={archivo}
+          data-prueba="archivo"
+          type="file"
+          hidden
+          multiple
+          accept=".zip,.json,.html"
+          onChange={alCambiar}
+        />
       </div>
       <div class="panel local">
         <Icono nombre="escudo" />

@@ -1,12 +1,29 @@
-import { codigoDe } from '../modelo/errores.ts';
-import type { Peticion, Respuesta } from './protocolo.ts';
+import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
+import { ErrorApp, codigoDe } from '../modelo/errores.ts';
+import type { Interpretado, Peticion, Respuesta } from './protocolo.ts';
 import { Servicio, type Opciones } from './servicio.ts';
 
-const servicio = new Servicio();
-const enCurso = new Map<number, AbortController>();
 const enviar = (r: Respuesta) => self.postMessage(r);
 
-function ejecutar(p: Exclude<Peticion, { cancelar: number }>, opciones: Opciones): Promise<unknown> {
+const interpretando = new Map<number, (r: Interpretado) => void>();
+let siguiente = 1;
+/** Pide al hilo principal que interprete un archivo HTML. */
+function interpretar<T extends TareaHtml>(tarea: T, archivo: Blob): ReturnType<Interprete[T]> {
+  const id = siguiente++;
+  const respuesta = new Promise<unknown>((resolver, rechazar) => {
+    interpretando.set(id, (r) => ('error' in r ? rechazar(new ErrorApp(r.error)) : resolver(r.resultado)));
+    enviar({ interpretar: id, tarea, archivo });
+  });
+  return respuesta as ReturnType<Interprete[T]>;
+}
+
+const servicio = new Servicio({
+  pagina: (archivo) => interpretar('pagina', archivo),
+  indice: (archivo) => interpretar('indice', archivo),
+});
+const enCurso = new Map<number, AbortController>();
+
+function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opciones): Promise<unknown> {
   switch (p.operacion) {
     case 'abrir':
       return servicio.abrir(p.datos.origen, opciones);
@@ -22,6 +39,11 @@ function ejecutar(p: Exclude<Peticion, { cancelar: number }>, opciones: Opciones
 self.addEventListener('message', async ({ data }: MessageEvent<Peticion>) => {
   if ('cancelar' in data) {
     enCurso.get(data.cancelar)?.abort();
+    return;
+  }
+  if ('interpretado' in data) {
+    interpretando.get(data.interpretado)?.(data);
+    interpretando.delete(data.interpretado);
     return;
   }
   const { id } = data;

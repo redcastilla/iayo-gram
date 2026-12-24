@@ -115,7 +115,7 @@ describe('contenidos', () => {
     ]);
   });
   it('distingue un reenvío de cuenta eliminada de un mensaje normal', () => {
-    expect(leer(mensaje(1, { forwarded_from: null })).reenvio).toEqual({ de: { id: null, nombre: null }, guardadoDe: null });
+    expect(leer(mensaje(1, { forwarded_from: null })).reenvio).toEqual({ de: { id: null, nombre: null }, guardadoDe: null, fecha: null });
     expect(leer(mensaje(1)).reenvio).toBeNull();
   });
   it('lee encuestas, tareas y ubicaciones', () => {

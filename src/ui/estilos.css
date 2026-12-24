@@ -82,8 +82,24 @@ progress { width: 100%; height: .65rem; accent-color: var(--azul); }
 .encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .encabezado p { margin-top: .3rem; }
 
+.selector { display: grid; gap: .85rem; }
+.filtros { display: flex; flex-wrap: wrap; gap: .85rem; }
+.campo { display: grid; gap: .3rem; flex: 0 1 15rem; }
+.campo.buscar { flex: 1 1 18rem; }
+.campo span { color: var(--texto-tenue); font-size: .95rem; }
+.campo input, .campo select { width: 100%; min-height: 2.75rem; padding: .5rem .85rem; border: 1px solid var(--texto-tenue); border-radius: .75rem; background: var(--superficie); color: inherit; font: inherit; }
+.pastillas { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pastillas button { min-height: 2.5rem; padding: .35rem .95rem; border: 1px solid var(--borde); border-radius: 2rem; background: var(--superficie); font-weight: 600; }
+.pastillas button:hover { border-color: var(--azul); }
+.pastillas [aria-pressed='true'] { background: var(--azul); border-color: var(--azul); color: #fff; }
+.pastillas .cantidad { font-weight: 400; font-variant-numeric: tabular-nums; }
+.vacio { display: grid; justify-items: start; gap: 1rem; }
+
 .lista-chats { display: grid; gap: .5rem; }
-.lista-chats button { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem 1rem; padding: .85rem 1.1rem; border: 1px solid var(--borde); border-radius: .85rem; background: var(--superficie); text-align: left; }
+/* El navegador solo pinta los que se ven: aguanta miles de chats. */
+.lista-chats li { content-visibility: auto; contain-intrinsic-size: auto 4.6rem; }
+.lista-chats button { width: 100%; min-height: 4.6rem; align-content: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem 1rem; padding: .85rem 1.1rem; border: 1px solid var(--borde); border-radius: .85rem; background: var(--superficie); text-align: left; }
+.lista-chats button:focus-visible { outline-offset: -3px; }
 .lista-chats button:hover { border-color: var(--azul); background: var(--azul-suave); }
 .chat-nombre { font-weight: 600; overflow-wrap: anywhere; }
 .chat-cantidad { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-variant-numeric: tabular-nums; }

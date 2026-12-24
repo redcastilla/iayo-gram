@@ -1,7 +1,8 @@
 import { expect, test as base, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { aJson, chatGrande } from '../sinteticos/generador.ts';
-import { APP, ATAQUE, CHAT, CUENTA, crearCarpeta, crearZip } from './apoyo.ts';
+import { chatEnHtml } from '../sinteticos/html.ts';
+import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_GRANDE, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
 
 /** Todos los tests fallan si hay una petición de red, un error o un bloqueo de la CSP. */
 const test = base.extend<{ app: Page }>({
@@ -42,7 +43,7 @@ async function comprobarFicha(page: Page) {
   await expect(dato(page, 'adjuntos')).toHaveText('4');
   await expect(dato(page, 'tabla-adjuntos').locator('tbody tr')).toHaveText(['Documentos21', 'Fotos11', 'Vídeos10']);
   await expect(dato(page, 'motivos')).toContainText('Superan el tamaño máximo');
-  await expect(dato(page, 'avisos')).toContainText('apunta fuera de la carpeta');
+  await expect(dato(page, 'avisos').last()).toContainText('apunta fuera de la carpeta');
   // El contenido del chat se pinta como texto, nunca como HTML.
   await expect(page).toHaveTitle('IAyo Gram');
   expect(await page.locator('main img, main script').count()).toBe(0);
@@ -85,13 +86,18 @@ test('abre una cuenta completa y se maneja con el teclado', async ({ app }, info
   ]);
   await expect(dato(app, 'chats')).toContainText('Canal público · Abandonado');
   await expect(dato(app, 'titulo')).toBeFocused();
-  for (let i = 0; i < 3; i++) await app.keyboard.press('Tab');
+  await dato(app, 'buscar-chat').focus();
+  await app.keyboard.type('sintetic');
+  await expect(dato(app, 'resultado')).toHaveText('1 chat encontrado');
+  // Orden, cuatro filtros de tipo y el chat encontrado.
+  for (let i = 0; i < 6; i++) await app.keyboard.press('Tab');
   await app.keyboard.press('Enter');
   await expect(dato(app, 'titulo')).toHaveText('Vecinos sintéticos');
   await expect(dato(app, 'titulo')).toBeFocused();
   await expect(dato(app, 'mensajes')).toHaveText('3');
   await app.getByRole('button', { name: 'Todos los chats' }).click();
-  await expect(dato(app, 'chats')).toBeVisible();
+  // La búsqueda se conserva al volver.
+  await expect(dato(app, 'chats').locator('.chat-nombre')).toHaveText(['Vecinos sintéticos']);
 });
 
 test('explica los errores y permite seguir', async ({ app }, info) => {
@@ -100,7 +106,7 @@ test('explica los errores y permite seguir', async ({ app }, info) => {
   await dato(app, 'archivo').setInputFiles(malo);
   await expect(dato(app, 'error')).toHaveText('El archivo JSON no es válido.');
   await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('html'), { 'messages.html': '<html></html>' }));
-  await expect(dato(app, 'error')).toContainText('formato HTML');
+  await expect(dato(app, 'error')).toContainText('no es una exportación de Telegram Desktop');
   await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('bien'), CHAT));
   await comprobarFicha(app);
   await expect(dato(app, 'error')).toHaveCount(0);
@@ -136,4 +142,50 @@ base('la CSP bloquea la red y los scripts ajenos', async ({ page }) => {
     return { colado: 'colado' in window, red };
   });
   expect(resultado).toEqual({ colado: false, red: 'bloqueada' });
+});
+
+async function comprobarFichaHtml(page: Page) {
+  await expect(dato(page, 'avisos').first()).toContainText('La exportación está en HTML');
+  await comprobarFicha(page);
+}
+
+test('HTML: abre una carpeta', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('Mi exportación'), CHAT_HTML));
+  await comprobarFichaHtml(app);
+});
+
+test('HTML: abre un ZIP', async ({ app }, info) => {
+  await dato(app, 'archivo').setInputFiles(await crearZip(info.outputPath('chat.zip'), CHAT_HTML));
+  await comprobarFichaHtml(app);
+});
+
+test('HTML: abre una cuenta completa', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('cuenta'), CUENTA_HTML));
+  await expect(dato(app, 'chats').locator('.chat-nombre')).toHaveText(['Mensajes guardados', 'Vecinos sintéticos', 'Canal antiguo']);
+  await expect(dato(app, 'chats')).toContainText('Canal · Abandonado');
+  await dato(app, 'chats').getByRole('button', { name: 'Vecinos' }).click();
+  await expect(dato(app, 'mensajes')).toHaveText('3');
+});
+
+test('selector con 600 chats: busca, filtra y ordena', async ({ app }, info) => {
+  await dato(app, 'archivo').setInputFiles(await crearZip(info.outputPath('cuenta.zip'), CUENTA_GRANDE));
+  const nombres = dato(app, 'chats').locator('.chat-nombre');
+  await expect(nombres).toHaveCount(600, { timeout: 15_000 });
+  await dato(app, 'grupos').getByRole('button', { name: 'Personales' }).click();
+  await expect(dato(app, 'resultado')).toHaveText('120 chats encontrados');
+  await dato(app, 'buscar-chat').fill('REUNION 1');
+  await dato(app, 'orden').selectOption('nombre');
+  await expect(nombres.first()).toHaveText('Reunión 1');
+  await dato(app, 'buscar-chat').fill('no existe');
+  await app.getByRole('button', { name: 'Ver todos los chats' }).click();
+  await expect(nombres).toHaveCount(600);
+  await dato(app, 'orden').selectOption('mensajes');
+  await expect(dato(app, 'chats').locator('.chat-cantidad').first()).toHaveText('7 mensajes');
+});
+
+test('HTML: abre 30.000 mensajes en 30 páginas sueltas', async ({ app }, info) => {
+  const carpeta = crearCarpeta(info.outputPath('grande'), chatEnHtml(chatGrande(30_000)));
+  await dato(app, 'archivo').setInputFiles(Array.from({ length: 30 }, (_, i) => `${carpeta}/messages${i ? i + 1 : ''}.html`));
+  await expect(dato(app, 'mensajes')).toHaveText('30.000', { timeout: 30_000 });
+  await expect(dato(app, 'participantes')).toHaveText('4');
 });

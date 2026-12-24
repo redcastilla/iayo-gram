@@ -1,5 +1,6 @@
-import { ErrorApp } from '../modelo/errores.ts';
-import type { Operacion, Operaciones, Respuesta } from './protocolo.ts';
+import { crearInterprete } from '../formatos/html/interprete.ts';
+import { ErrorApp, codigoDe } from '../modelo/errores.ts';
+import type { Interpretado, Operacion, Operaciones, Respuesta } from './protocolo.ts';
 import type { Progreso } from './servicio.ts';
 import Motor from './motor.worker.ts?worker&inline';
 
@@ -12,8 +13,19 @@ interface Pendiente {
 const motor = new Motor();
 const pendientes = new Map<number, Pendiente>();
 let siguiente = 1;
+const interprete = crearInterprete((html) => new DOMParser().parseFromString(html, 'text/html'));
 
-motor.addEventListener('message', ({ data }: MessageEvent<Respuesta>) => {
+motor.addEventListener('message', async ({ data }: MessageEvent<Respuesta>) => {
+  if ('interpretar' in data) {
+    const { interpretar: interpretado, tarea, archivo } = data;
+    const responder = (r: Interpretado) => motor.postMessage(r);
+    try {
+      responder({ interpretado, resultado: await interprete[tarea](archivo) });
+    } catch (error) {
+      responder({ interpretado, error: codigoDe(error) });
+    }
+    return;
+  }
   const p = pendientes.get(data.id);
   if (!p) return;
   if ('progreso' in data) {
