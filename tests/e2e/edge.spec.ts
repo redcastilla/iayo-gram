@@ -3,20 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { aJson, chatGrande } from '../sinteticos/generador.ts';
 import { chatEnHtml } from '../sinteticos/html.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_GRANDE, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
-import { dato, test, verFicha } from './base.ts';
-
-async function soltar(page: Page, ruta: string) {
-  const zona = (await dato(page, 'zona').boundingBox())!;
-  const cdp = await page.context().newCDPSession(page);
-  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
-    await cdp.send('Input.dispatchDragEvent', {
-      type,
-      x: zona.x + 50,
-      y: zona.y + 50,
-      data: { items: [], files: [ruta], dragOperationsMask: 1 },
-    });
-  }
-}
+import { dato, soltar, test, verFicha } from './base.ts';
 
 async function comprobarFicha(page: Page) {
   await expect(dato(page, 'titulo')).toHaveText(ATAQUE);
@@ -184,13 +171,4 @@ test('la ficha no repite la fecha y separa la información de las advertencias',
   await expect(app.locator('.advertencia')).toHaveCount(1);
   const fondo = (l: typeof informacion) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await fondo(informacion)).not.toBe(await fondo(app.locator('.advertencia')));
-});
-
-test('la pantalla de inicio explica que los chats no se recuerdan', async ({ app }, info) => {
-  await expect(dato(app, 'no-recuerda')).toHaveText('La aplicación no recuerda tus chats: ábrelos cada vez desde su carpeta.');
-  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), CHAT));
-  // Se entra directamente en los archivos.
-  await expect(dato(app, 'tarjetas').locator('.tarjeta')).toHaveCount(2);
-  await app.reload();
-  await expect(dato(app, 'zona')).toBeVisible();
 });

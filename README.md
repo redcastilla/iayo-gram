@@ -7,12 +7,31 @@ servidor, sin analítica y sin conexión a internet.
 cuenta completa (carpeta, ZIP o archivos sueltos). Si puedes elegir, exporta en
 JSON: el HTML trae menos datos.
 
+- **Importaciones** en un panel lateral: cambia de una a otra, ponles nombre, ordénalas, fíjalas y exporta sus
+  adjuntos sin entrar en ellas.
 - **Ficha** de cada chat: participantes, fechas, mensajes y adjuntos.
 - **Galería** por categorías, con búsqueda, visor de fotos, vídeo y audio, pegatinas animadas, enlaces y lista de
   archivos que faltan con su motivo. Los archivos con contenido idéntico comparten tarjeta.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
 - **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
   tu exportación.
+
+## Privacidad
+
+- Nada sale de tu equipo: la aplicación no se conecta a internet.
+- Por defecto no guarda nada. Al cerrar o recargar la página, la lista de importaciones se vacía.
+- Con la casilla «Recordar mis importaciones en este navegador» (Edge y Chrome), guarda en el navegador el nombre
+  de cada importación, su posición en la lista, la fecha y el acceso a su carpeta o ZIP. Nunca guarda mensajes ni
+  adjuntos. Al volver, el navegador puede pedirte permiso para leerla.
+- Los navegadores comparten ese espacio entre todos los HTML abiertos desde el disco: otro HTML local, abierto en el
+  mismo navegador, podría ver los nombres de la lista y de las carpetas. No actives la casilla en un equipo
+  compartido.
+- Al desactivar la casilla se borra todo lo guardado, y «Quitar de la lista» borra lo de esa importación. Tus
+  exportaciones no se tocan. Ninguna página puede volver a leer lo borrado, pero el navegador puede tardar en
+  eliminar los restos de sus archivos internos.
+- Firefox no ofrece el acceso necesario, así que allí la casilla no aparece.
+
+## Descargas grandes
 
 A partir de 500 MB, en Edge y Chrome el ZIP se escribe directamente en el disco con «Guardar como». Usa el nombre
 propuesto: si eliges un archivo que ya existe, el navegador lo vacía antes de que la aplicación pueda evitarlo. En

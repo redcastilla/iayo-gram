@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { puedeRecordar, type Elegido } from '../fuentes/manejadores.ts';
+import type { CodigoError } from '../modelo/errores.ts';
+import { huella, primerOrden, recordable, type Importacion } from './importaciones.ts';
+import { activarRecuerdo, actualizarRecordadas, leerRecordadas, olvidar, olvidarTodo, recordar } from './recuerdo.ts';
+
+/** `null` mientras se comprueba; `no-disponible` si el navegador no puede recordar. */
+export type EstadoRecuerdo = boolean | null | 'no-disponible';
+
+/** Lista de importaciones: siempre en memoria y, solo con la casilla activada, también guardada. */
+export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
+  const [lista, setLista] = useState<Importacion[]>([]);
+  const [recuerda, setRecuerda] = useState<EstadoRecuerdo>(() => (puedeRecordar() ? null : 'no-disponible'));
+  // Las tareas largas necesitan el valor del momento, no el de cuando empezaron.
+  const actual = useRef(lista);
+  const activada = useRef(false);
+
+  const poner = (nueva: Importacion[]) => setLista((actual.current = nueva));
+  const marcar = (valor: boolean) => {
+    activada.current = valor;
+    setRecuerda(valor);
+  };
+
+  useEffect(() => {
+    if (!puedeRecordar()) return;
+    leerRecordadas().then(
+      (guardadas) => {
+        poner([...actual.current, ...(guardadas ?? []).map((r) => ({ ...r, archivos: null }))]);
+        marcar(guardadas !== null);
+      },
+      () => {
+        marcar(false);
+        alFallar('recuerdo_fallido');
+      },
+    );
+  }, []);
+
+  async function guardar(tarea: () => Promise<boolean>) {
+    if (!activada.current) return;
+    try {
+      if (!(await tarea())) marcar(false);
+    } catch {
+      alFallar('recuerdo_fallido');
+    }
+  }
+
+  /** Aplica cambios de nombre, orden o fijado. */
+  function cambiar(cambiadas: Importacion[]) {
+    const nuevas = new Map(cambiadas.map((i) => [i.id, i]));
+    poner(actual.current.map((i) => nuevas.get(i.id) ?? i));
+    void guardar(() => actualizarRecordadas(cambiadas.filter(recordable)));
+  }
+
+  /** Anota lo que se acaba de abrir. Si ya estaba en la lista, conserva su nombre y su sitio. */
+  async function registrar(
+    { archivos, manejador }: Elegido,
+    nombre: string,
+    id?: string,
+  ): Promise<{ id: string; otroContenido: boolean }> {
+    const suya = huella(archivos);
+    let previa = actual.current.find((i) => i.id === id);
+    for (const i of previa ? [] : actual.current) {
+      const misma = manejador && i.manejador ? await manejador.isSameEntry(i.manejador) : i.archivos && huella(i.archivos) === suya;
+      if (misma) previa = i;
+    }
+    const nueva: Importacion = {
+      id: previa?.id ?? crypto.randomUUID(),
+      nombre: previa?.nombre ?? nombre,
+      orden: previa?.orden ?? primerOrden(actual.current),
+      fijada: previa?.fijada ?? false,
+      fecha: Date.now(),
+      manejador: manejador ?? previa?.manejador ?? null,
+      archivos,
+    };
+    poner(previa ? actual.current.map((i) => (i.id === nueva.id ? nueva : i)) : [nueva, ...actual.current]);
+    if (recordable(nueva)) void guardar(() => recordar(nueva));
+    return { id: nueva.id, otroContenido: !!previa?.archivos && huella(previa.archivos) !== suya };
+  }
+
+  function quitar(id: string) {
+    poner(actual.current.filter((i) => i.id !== id));
+    void guardar(() => olvidar(id));
+  }
+
+  async function activar(): Promise<boolean> {
+    try {
+      await activarRecuerdo(actual.current.filter(recordable));
+      marcar(true);
+      return true;
+    } catch {
+      alFallar('recuerdo_fallido');
+      return false;
+    }
+  }
+
+  /** La lista sigue en memoria, pero no queda nada guardado. */
+  async function desactivar(): Promise<boolean> {
+    marcar(false);
+    try {
+      await olvidarTodo();
+      return true;
+    } catch {
+      marcar(true);
+      alFallar('olvido_fallido');
+      return false;
+    }
+  }
+
+  return { lista, recuerda, cambiar, registrar, quitar, activar, desactivar };
+}

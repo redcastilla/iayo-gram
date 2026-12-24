@@ -1,5 +1,5 @@
 import { codigoDe } from '../modelo/errores.ts';
-import { pedir } from '../worker/cliente.ts';
+import type { Pedir } from '../worker/cliente.ts';
 import type { EntradaZip, ResultadoZip } from '../worker/comprimir.ts';
 import type { Progreso } from '../worker/servicio.ts';
 
@@ -46,6 +46,7 @@ export function descargar(blob: Blob, nombre: string): void {
 }
 
 export async function descargarZip(
+  pedir: Pedir,
   entradas: EntradaZip[],
   destino: string | FileSystemFileHandle,
   opciones: { senal: AbortSignal; alProgresar: (p: Progreso) => void },

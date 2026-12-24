@@ -1,6 +1,7 @@
 import { ErrorApp } from '../modelo/errores.ts';
 import type { Origen } from '../worker/servicio.ts';
 import type { ArchivoSuelto } from './coleccion.ts';
+import { archivosDe, type Elegido } from './manejadores.ts';
 
 /** Decide si lo elegido es un ZIP o un conjunto de archivos. */
 export function origenDe(archivos: ArchivoSuelto[]): Origen {
@@ -30,7 +31,7 @@ type ConManejador = DataTransferItem & {
  * Con `file://`, Chrome y Edge no dejan listar una carpeta con la API clásica (`EncodingError`), así que
  * se intenta después con la moderna. Si ninguna responde, la interfaz propone el botón de carpeta.
  */
-export async function archivosSoltados(datos: DataTransfer): Promise<ArchivoSuelto[]> {
+export async function archivosSoltados(datos: DataTransfer): Promise<Elegido> {
   // Todo esto debe pedirse antes del primer `await`: después, el navegador vacía `items`.
   const elementos = Array.from(datos.items)
     .filter((item) => item.kind === 'file')
@@ -51,10 +52,11 @@ export async function archivosSoltados(datos: DataTransfer): Promise<ArchivoSuel
     } catch (error) {
       const carpeta = manejador ? await conLimite(manejador, ESPERA_CARPETA) : null;
       if (carpeta?.kind !== 'directory') throw new ErrorApp('carpeta_no_legible', error);
-      salida.push(...(await recorrerManejador(carpeta as FileSystemDirectoryHandle, carpeta.name)));
+      salida.push(...(await archivosDe(carpeta)));
     }
   }
-  return salida;
+  const unico = elementos.length === 1 ? elementos[0]!.manejador : undefined;
+  return { archivos: salida, manejador: unico ? await conLimite(unico, ESPERA_CARPETA) : null };
 }
 
 function conLimite<T>(promesa: Promise<T>, ms: number): Promise<T | null> {
@@ -81,17 +83,6 @@ async function recorrerEntrada(raiz: FileSystemDirectoryEntry): Promise<ArchivoS
         }
       }
     }
-  }
-  return salida;
-}
-
-async function recorrerManejador(raiz: FileSystemDirectoryHandle, base: string): Promise<ArchivoSuelto[]> {
-  const salida: ArchivoSuelto[] = [];
-  for await (const [nombre, hijo] of raiz.entries()) {
-    const ruta = `${base}/${nombre}`;
-    if (hijo.kind === 'directory') {
-      salida.push(...(await recorrerManejador(hijo as FileSystemDirectoryHandle, ruta)));
-    } else salida.push({ ruta, archivo: await (hijo as FileSystemFileHandle).getFile() });
   }
   return salida;
 }

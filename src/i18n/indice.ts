@@ -6,6 +6,7 @@ export const IDIOMA = 'es-ES';
 const formato = new Intl.NumberFormat(IDIOMA, { useGrouping: 'always' });
 const plurales = new Intl.PluralRules(IDIOMA);
 const fecha = new Intl.DateTimeFormat(IDIOMA, { dateStyle: 'medium', timeZone: 'UTC' });
+const fechaLocal = new Intl.DateTimeFormat(IDIOMA, { dateStyle: 'medium' });
 
 export const numero = (n: number): string => formato.format(n);
 
@@ -16,6 +17,9 @@ export function plural(textos: { one: string; other: string }, n: number, detall
 
 /** Segundos en hora local de la exportación. */
 export const dia = (segundos: number): string => fecha.format(segundos * 1000);
+
+/** Día en la hora de este equipo. */
+export const diaLocal = (milisegundos: number): string => fechaLocal.format(milisegundos);
 
 /** Una sola fecha si las dos son del mismo día. */
 export function rangoDeDias(primera: number, ultima: number): string {

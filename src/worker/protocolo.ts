@@ -7,6 +7,7 @@ import type { Origen, Progreso } from './servicio.ts';
 /** Operaciones que la interfaz pide al Worker. */
 export interface Operaciones {
   abrir: { datos: { origen: Origen }; resultado: ResultadoAbrir };
+  cerrar: { datos: Record<never, never>; resultado: void };
   abrirChat: { datos: { clave: string }; resultado: FichaChat };
   mensajes: { datos: { clave: string; desde: number; hasta: number }; resultado: Mensaje[] };
   archivo: { datos: { ruta: string }; resultado: Blob };

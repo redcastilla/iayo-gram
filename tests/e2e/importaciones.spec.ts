@@ -1,0 +1,290 @@
+import { chromium, expect, type Page } from '@playwright/test';
+import { readFileSync, renameSync } from 'node:fs';
+import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
+import { APP, CUENTA, crearCarpeta, crearZip } from './apoyo.ts';
+import { dato, soltar, test } from './base.ts';
+
+const exportacion = (name: string, archivos: Record<string, string>) => ({
+  'result.json': aJson(chat(Object.keys(archivos).map((photo, i) => mensaje(i + 1, { photo })), { name })),
+  ...archivos,
+});
+const PLAYA = exportacion('Playa sintética', { 'photos/a.jpg': 'uno', 'photos/b.jpg': 'dos' });
+const MONTE = exportacion('Monte sintético', { 'photos/c.jpg': 'tres' });
+
+const nombres = (app: Page) => dato(app, 'importaciones').locator('.importacion-abrir .cortado');
+const casilla = (app: Page) => dato(app, 'recordar');
+/** La marca cambia cuando se ha guardado o borrado de verdad, no al pulsar. */
+const marcar = async (app: Page, activar: boolean) => {
+  await casilla(app).click();
+  await expect(casilla(app)).toBeChecked({ checked: activar });
+};
+const abrirDe = (app: Page, nombre: string) => app.locator('.importacion-abrir', { hasText: nombre }).click();
+const opcion = async (app: Page, nombre: string, accion: string) => {
+  const boton = app.getByRole('button', { name: `Opciones de ${nombre}` });
+  if ((await boton.getAttribute('aria-expanded')) !== 'true') await boton.click();
+  await dato(app, 'opciones').getByRole('button', { name: accion }).click();
+};
+const otra = (app: Page) => app.getByRole('button', { name: 'Abrir otra exportación' }).click();
+
+/** Todo lo que un HTML abierto desde el disco puede dejar guardado. */
+const guardado = (page: Page) =>
+  page.evaluate(async () => {
+    const bases = (await indexedDB.databases()).map((b) => b.name);
+    const registros: Record<string, unknown>[] = [];
+    if (bases.includes('iayo-gram')) {
+      const base = await new Promise<IDBDatabase>((ok) => {
+        const p = indexedDB.open('iayo-gram');
+        p.onsuccess = () => ok(p.result);
+      });
+      const todos = await new Promise<Record<string, unknown>[]>((ok) => {
+        const p = base.transaction('importaciones').objectStore('importaciones').getAll();
+        p.onsuccess = () => ok(p.result);
+      });
+      registros.push(...todos.map((r) => ({ ...r, manejador: (r['manejador'] as FileSystemHandle).name })));
+      base.close();
+    }
+    return { bases, registros, otros: localStorage.length + sessionStorage.length + document.cookie.length };
+  });
+const NADA = { bases: [], registros: [], otros: 0 };
+
+/** Da permiso de lectura como si se aceptara el aviso, que un navegador sin ventana no puede enseñar. */
+async function permitir(app: Page, ruta: string) {
+  await app.evaluate(() => {
+    const parar = (e: DragEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    addEventListener('dragover', parar, { capture: true, once: true });
+    const w = window as unknown as { permiso: Promise<unknown> };
+    w.permiso = new Promise((ok) =>
+      addEventListener(
+        'drop',
+        (e) => {
+          parar(e);
+          ok((e.dataTransfer!.items[0] as unknown as { getAsFileSystemHandle(): Promise<unknown> }).getAsFileSystemHandle());
+        },
+        { capture: true, once: true },
+      ),
+    );
+  });
+  await soltar(app, ruta);
+  await app.evaluate(async () => void (await (window as unknown as { permiso: Promise<unknown> }).permiso));
+}
+
+test('con la casilla desactivada no se guarda nada', async ({ app }, info) => {
+  // Además de mirar el resultado, comprueba que ni siquiera lo intenta.
+  await app.addInitScript(() => {
+    const intentos: string[] = [];
+    Object.assign(window, { intentos });
+    for (const metodo of ['open', 'deleteDatabase'] as const) {
+      const original = IDBFactory.prototype[metodo];
+      IDBFactory.prototype[metodo] = function (this: IDBFactory, ...datos: [string]) {
+        intentos.push(metodo);
+        return original.apply(this, datos);
+      };
+    }
+    const poner = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (...datos) {
+      intentos.push('setItem');
+      poner.apply(this, datos);
+    };
+  });
+  await app.reload();
+  await expect(casilla(app)).toBeEnabled();
+  await expect(casilla(app)).not.toBeChecked();
+  await expect(dato(app, 'recuerdo')).toContainText('La aplicación no recuerda tus importaciones');
+
+  await soltar(app, crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await app.locator('.tarjeta .a-papelera').first().click();
+  await otra(app);
+  await dato(app, 'archivo').setInputFiles(await crearZip(info.outputPath('monte.zip'), MONTE));
+  await expect(nombres(app)).toHaveText(['Monte sintético', 'Playa sintética']);
+  await opcion(app, 'Playa sintética', 'Cambiar nombre');
+  await dato(app, 'nombre-importacion').fill('Vacaciones');
+  await app.keyboard.press('Enter');
+  await opcion(app, 'Vacaciones', 'Fijar arriba');
+  await expect(nombres(app)).toHaveText(['Vacaciones', 'Monte sintético']);
+  const descarga = app.waitForEvent('download');
+  await opcion(app, 'Vacaciones', 'Exportar adjuntos');
+  await descarga;
+  await opcion(app, 'Monte sintético', 'Quitar de la lista');
+
+  expect(await app.evaluate(() => (window as unknown as { intentos: string[] }).intentos)).toEqual([]);
+  expect(await guardado(app)).toEqual(NADA);
+  await app.reload();
+  await expect(casilla(app)).toBeEnabled();
+  await expect(nombres(app)).toHaveCount(0);
+  await expect(dato(app, 'importaciones')).toContainText('Aquí aparecerán');
+});
+
+test('cambia entre importaciones conservando lo hecho en cada una', async ({ app }, info) => {
+  await soltar(app, crearCarpeta(info.outputPath('playa'), PLAYA));
+  await app.locator('.tarjeta .a-papelera').first().click();
+  await expect(app.locator('.tarjeta')).toHaveCount(1);
+  await otra(app);
+  await soltar(app, crearCarpeta(info.outputPath('monte'), MONTE));
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  await abrirDe(app, 'Playa');
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await expect(app.locator('.importacion.activa')).toContainText('Playa sintética');
+  await expect(app.locator('.tarjeta')).toHaveCount(1);
+  await expect(dato(app, 'categorias').getByRole('button', { name: 'Papelera 1' })).toBeVisible();
+  // Lo mismo abierto otra vez no se repite en la lista.
+  await otra(app);
+  await soltar(app, info.outputPath('playa'));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await expect(nombres(app)).toHaveCount(2);
+  // Al quitar la que se está viendo, se vuelve al inicio.
+  await opcion(app, 'Playa sintética', 'Quitar de la lista');
+  await expect(dato(app, 'nota-general')).toContainText('Tu exportación no se ha tocado');
+  await expect(dato(app, 'zona')).toBeVisible();
+  await expect(app.locator('.importacion-abrir')).toBeFocused();
+  expect(readFileSync(info.outputPath('playa/photos/a.jpg'), 'utf8')).toBe('uno');
+});
+
+test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo', async ({ app }, info) => {
+  const playa = crearCarpeta(info.outputPath('playa'), PLAYA);
+  await expect(app.getByRole('checkbox', { name: 'Recordar mis importaciones' })).toHaveAccessibleDescription(
+    /nunca mensajes ni adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres/,
+  );
+  await soltar(app, playa);
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  // También guarda lo abierto antes de activarla.
+  await marcar(app, true);
+  await expect(dato(app, 'nota-general')).toContainText('recuerda tus importaciones');
+  await otra(app);
+  await expect(dato(app, 'recuerdo')).toContainText('Este navegador recuerda tu lista');
+  await soltar(app, await crearZip(info.outputPath('monte.zip'), MONTE));
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  await opcion(app, 'Playa sintética', 'Cambiar nombre');
+  await dato(app, 'nombre-importacion').fill('  Vacaciones  ');
+  await app.getByRole('button', { name: 'Guardar' }).click();
+  await opcion(app, 'Vacaciones', 'Subir');
+  await expect(nombres(app)).toHaveText(['Vacaciones', 'Monte sintético']);
+
+  // Exactamente estos campos: nada de mensajes, participantes ni adjuntos.
+  const { bases, registros, otros } = await guardado(app);
+  expect({ bases, otros }).toEqual({ bases: ['iayo-gram'], otros: 0 });
+  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden']));
+  expect(registros.map((r) => `${r['nombre']}: ${r['manejador']}`).sort()).toEqual(['Monte sintético: monte.zip', 'Vacaciones: playa']);
+
+  await app.reload();
+  await expect(casilla(app)).toBeChecked();
+  await expect(nombres(app)).toHaveText(['Vacaciones', 'Monte sintético']);
+  await permitir(app, playa);
+  await abrirDe(app, 'Vacaciones');
+  await expect(app.locator('.tarjeta')).toHaveCount(2);
+  await expect(nombres(app)).toHaveCount(2);
+
+  await opcion(app, 'Monte sintético', 'Quitar de la lista');
+  await expect.poll(async () => (await guardado(app)).registros.map((r) => r['nombre'])).toEqual(['Vacaciones']);
+
+  await marcar(app, false);
+  await expect(dato(app, 'nota-general')).toContainText('Se ha borrado todo lo guardado');
+  expect(await guardado(app)).toEqual(NADA);
+  // Lo que se haga después tampoco se guarda.
+  await opcion(app, 'Vacaciones', 'Fijar arriba');
+  expect(await guardado(app)).toEqual(NADA);
+  await app.reload();
+  await expect(casilla(app)).not.toBeChecked();
+  await expect(nombres(app)).toHaveCount(0);
+});
+
+test('explica la falta de permiso y las carpetas movidas, y deja elegirlas otra vez', async ({ app }, info) => {
+  const playa = crearCarpeta(info.outputPath('playa'), PLAYA);
+  await marcar(app, true);
+  await soltar(app, playa);
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await app.reload();
+  await app.evaluate(() => {
+    const p = FileSystemHandle.prototype as unknown as { requestPermission: unknown };
+    Object.assign(window, { original: p.requestPermission });
+    p.requestPermission = async () => 'denied';
+  });
+  await abrirDe(app, 'Playa');
+  await expect(dato(app, 'error')).toContainText('no tiene permiso para leer');
+  await app.evaluate(() => {
+    const p = FileSystemHandle.prototype as unknown as { requestPermission: unknown };
+    p.requestPermission = (window as unknown as { original: unknown }).original;
+  });
+
+  await permitir(app, playa);
+  const nueva = info.outputPath('playa-movida');
+  renameSync(playa, nueva);
+  await abrirDe(app, 'Playa');
+  await expect(dato(app, 'error')).toContainText('No se encuentra la carpeta o el ZIP');
+  // El selector del sistema no se puede manejar aquí: devuelve la carpeta que se acaba de arrastrar.
+  await permitir(app, nueva);
+  await app.evaluate(() => Object.assign(window, { showDirectoryPicker: () => (window as unknown as { permiso: unknown }).permiso }));
+  await opcion(app, 'Playa sintética', 'Volver a elegir');
+  await expect(app.locator('.tarjeta')).toHaveCount(2);
+  expect((await guardado(app)).registros.map((r) => r['manejador'])).toEqual(['playa-movida']);
+});
+
+test('exporta los adjuntos sin entrar ni cambiar lo que se está viendo', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await otra(app);
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('monte'), MONTE));
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  const espera = app.waitForEvent('download');
+  await opcion(app, 'Playa sintética', 'Exportar adjuntos');
+  const descarga = await espera;
+  expect(descarga.suggestedFilename()).toMatch(/^iayo-gram-playa-sintética-\d{8}-\d{6}\.zip$/);
+  const zip = readFileSync(await descarga.path());
+  for (const texto of ['Fotos/a.jpg', 'Fotos/b.jpg', 'uno', 'dos']) expect(zip.includes(texto)).toBe(true);
+  await expect(dato(app, 'nota-general')).toContainText('ZIP guardado');
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  await expect(app.locator('.tarjeta')).toHaveCount(1);
+
+  await otra(app);
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('cuenta'), CUENTA));
+  await opcion(app, 'cuenta', 'Exportar adjuntos');
+  await expect(dato(app, 'nota-general')).toContainText('no tiene adjuntos que exportar');
+});
+
+test('avisa de las que no se pueden recordar y busca cuando hay muchas', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await marcar(app, true);
+  await expect(dato(app, 'nota-general')).toContainText('hay que volver a elegirlas');
+  await expect(app.locator('.importacion')).toContainText('No se recordará');
+  expect((await guardado(app)).registros).toEqual([]);
+  for (let i = 1; i <= 5; i++) {
+    await otra(app);
+    await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath(`n${i}`), exportacion(`Número ${i}`, { 'photos/a.jpg': `${i}` })));
+    await expect(dato(app, 'titulo')).toHaveText(`Número ${i}`);
+  }
+  await dato(app, 'buscar-importacion').fill('numero 3');
+  await expect(nombres(app)).toHaveText(['Número 3']);
+});
+
+test('en móvil, el panel se despliega y no desborda', async ({ app }, info) => {
+  await app.setViewportSize({ width: 360, height: 740 });
+  await expect(casilla(app)).toBeHidden();
+  await app.getByRole('button', { name: /^Importaciones/ }).click();
+  await expect(casilla(app)).toBeVisible();
+  expect(await app.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await expect(casilla(app)).toBeHidden();
+});
+
+test('la lista sobrevive a cerrar el navegador', async ({}, info) => {
+  const abrir = async () => {
+    const contexto = await chromium.launchPersistentContext(info.outputPath('perfil'), { channel: 'msedge' });
+    const page = contexto.pages()[0] ?? (await contexto.newPage());
+    await page.goto(APP);
+    return { contexto, page };
+  };
+  const antes = await abrir();
+  await marcar(antes.page, true);
+  await soltar(antes.page, crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(antes.page, 'titulo')).toHaveText('Playa sintética');
+  await antes.contexto.close();
+  const despues = await abrir();
+  await expect(casilla(despues.page)).toBeChecked();
+  await expect(nombres(despues.page)).toHaveText(['Playa sintética']);
+  await despues.contexto.close();
+});

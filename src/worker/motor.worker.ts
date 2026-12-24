@@ -27,6 +27,8 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
   switch (p.operacion) {
     case 'abrir':
       return servicio.abrir(p.datos.origen, opciones);
+    case 'cerrar':
+      return Promise.resolve(servicio.cerrar());
     case 'abrirChat':
       return servicio.abrirChat(p.datos.clave, opciones);
     case 'mensajes':

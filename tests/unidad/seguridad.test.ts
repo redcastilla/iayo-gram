@@ -18,11 +18,28 @@ describe('código fuente', () => {
   it('no puede borrar, mover ni modificar archivos: solo crear el ZIP elegido en «Guardar como»', () => {
     for (const f of fuentes) {
       const codigo = readFileSync(join(raiz, 'src', f), 'utf8');
-      expect(codigo, f).not.toMatch(/removeEntry|\.move\(|requestPermission|showDirectoryPicker|showOpenFilePicker|readwrite/);
-      // Tampoco deja rastro de los chats en el navegador.
-      expect(codigo, f).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\./);
+      expect(codigo, f).not.toMatch(/removeEntry|\.move\(/);
+      // El acceso a carpetas y archivos se pide siempre de solo lectura.
+      if (f.endsWith('manejadores.ts')) {
+        expect(codigo.match(/requestPermission\)?\(.*|showDirectoryPicker\(.*/g)).toHaveLength(4);
+        for (const uso of codigo.match(/requestPermission\)?\(.*|showDirectoryPicker\(.*/g)!) expect(uso).toContain("mode: 'read' }");
+      } else expect(codigo, f).not.toMatch(/requestPermission|showDirectoryPicker|showOpenFilePicker/);
+      // Este modo de IndexedDB se llama igual que el permiso de escritura en el disco.
+      if (!f.endsWith('recuerdo.ts')) expect(codigo, f).not.toMatch(/readwrite/);
       expect(codigo.match(/\w+\.remove\(\)/g) ?? [], f).toEqual(f.endsWith('descargas.ts') ? ['enlace.remove()'] : []);
       if (!f.endsWith('descargas.ts')) expect(codigo, f).not.toMatch(/createWritable|showSaveFilePicker/);
+    }
+  });
+});
+
+describe('lo que se guarda en el navegador', () => {
+  const leer = (f: string) => readFileSync(join(raiz, 'src', f), 'utf8');
+
+  it('solo un archivo puede guardar algo, y solo en su base de datos', () => {
+    for (const f of fuentes) {
+      expect(leer(f), f).not.toMatch(/localStorage|sessionStorage|document\.cookie|caches\.|navigator\.storage|serviceWorker/);
+      // `manejadores.ts` solo pregunta si el navegador puede.
+      if (!f.endsWith('recuerdo.ts')) expect(leer(f).replace("'databases' in indexedDB", ''), f).not.toContain('indexedDB');
     }
   });
 });

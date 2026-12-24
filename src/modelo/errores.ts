@@ -13,6 +13,10 @@ export type CodigoError =
   | 'archivo_no_encontrado'
   | 'lectura_fallida'
   | 'escritura_fallida'
+  | 'sin_permiso'
+  | 'importacion_movida'
+  | 'recuerdo_fallido'
+  | 'olvido_fallido'
   | 'cancelado'
   | 'desconocido';
 

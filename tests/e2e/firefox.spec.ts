@@ -150,6 +150,17 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.evaluar(`HTMLAnchorElement.prototype.click = function () { window.descarga = this.download }`);
     await f.evaluar(`document.querySelector('[data-prueba="descargar-categoria"]').click()`);
     await expect.poll(() => f.evaluar('window.descarga ?? ""')).toMatch(/^iayo-gram-todo-.*\.zip$/);
+    // Sin acceso duradero a las carpetas no hay casilla, pero sí lista mientras no se cierre la página.
+    expect(await f.evaluar(`document.querySelector('[data-prueba="recordar"]') === null`)).toBe(true);
+    expect(await f.texto('sin-recuerdo')).toContain('Este navegador no permite recordar las importaciones');
+    await f.evaluar(`[...document.querySelectorAll('.encabezado button')].find((b) => b.textContent.includes('Abrir otra')).click()`);
+    await expect.poll(() => f.texto('recuerdo')).toContain('no permite recordar');
+    await f.elegir('[data-prueba="archivo"]', info.outputPath('chat.zip'));
+    await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
+    await expect.poll(() => f.evaluar(`document.querySelectorAll('.importacion').length`)).toBe(2);
+    await f.evaluar(`document.querySelectorAll('.importacion-abrir')[1].click()`);
+    await expect.poll(() => f.evaluar(`document.querySelector('.tarjeta img')?.naturalWidth ?? 0`)).toBe(64);
+    expect(await f.evaluar(`indexedDB.databases().then((b) => b.length + localStorage.length + sessionStorage.length)`)).toBe(0);
     // Firefox pide datos propios al arrancar; solo cuentan las peticiones de la página.
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
   } finally {

@@ -23,3 +23,17 @@ export const dato = (page: Page, nombre: string) => page.locator(`[data-prueba="
 
 /** Los chats se abren en sus archivos; la ficha es la última categoría. */
 export const verFicha = (page: Page) => dato(page, 'categorias').getByRole('button', { name: 'Ficha' }).click();
+
+/** Arrastra una carpeta o un archivo del disco a la zona de carga. */
+export async function soltar(page: Page, ruta: string) {
+  const zona = (await dato(page, 'zona').boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const) {
+    await cdp.send('Input.dispatchDragEvent', {
+      type,
+      x: zona.x + 50,
+      y: zona.y + 50,
+      data: { items: [], files: [ruta], dragOperationsMask: 1 },
+    });
+  }
+}

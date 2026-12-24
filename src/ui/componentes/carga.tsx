@@ -1,14 +1,24 @@
 import { useRef, useState } from 'preact/hooks';
 import { archivosDeSelector, archivosSoltados } from '../../fuentes/entrada.ts';
-import type { ArchivoSuelto } from '../../fuentes/coleccion.ts';
+import { puedeRecordar, type Elegido } from '../../fuentes/manejadores.ts';
 import { t } from '../../i18n/indice.ts';
 import type { Progreso } from '../../worker/servicio.ts';
+import type { EstadoRecuerdo } from '../estado-importaciones.ts';
 import { Icono } from '../iconos.tsx';
 
 /** Atributo sin tipo en Preact: hace que el selector elija una carpeta. */
 const CARPETA = { webkitdirectory: true };
 
-export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSuelto[]>) => void }) {
+export function ZonaCarga({
+  recuerda,
+  alAbrir,
+  alElegir,
+}: {
+  recuerda: EstadoRecuerdo;
+  alAbrir: (obtener: () => Promise<Elegido>) => void;
+  /** Usa el selector que da acceso duradero, necesario para recordar lo elegido. */
+  alElegir: (tipo: 'carpeta' | 'archivo') => void;
+}) {
   const carpeta = useRef<HTMLInputElement>(null);
   const archivo = useRef<HTMLInputElement>(null);
   const [encima, setEncima] = useState(false);
@@ -17,7 +27,11 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
     const campo = e.currentTarget as HTMLInputElement;
     const elegidos = campo.files ? archivosDeSelector(campo.files) : [];
     campo.value = '';
-    if (elegidos.length) alElegir(Promise.resolve(elegidos));
+    if (elegidos.length) alAbrir(() => Promise.resolve({ archivos: elegidos, manejador: null }));
+  };
+  const elegir = (tipo: 'carpeta' | 'archivo') => {
+    if (recuerda === true) alElegir(tipo);
+    else (tipo === 'carpeta' ? carpeta : archivo).current?.click();
   };
 
   return (
@@ -39,7 +53,10 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
         onDrop={(e) => {
           e.preventDefault();
           setEncima(false);
-          if (e.dataTransfer) alElegir(archivosSoltados(e.dataTransfer));
+          if (!e.dataTransfer) return;
+          // Hay que pedirlos ahora: al terminar este evento, el navegador los retira.
+          const soltados = archivosSoltados(e.dataTransfer);
+          alAbrir(() => soltados);
         }}
       >
         <span class="zona-icono">
@@ -47,19 +64,19 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
         </span>
         <h2>{encima ? t.inicio.suelta : t.inicio.arrastra}</h2>
         <div class="acciones">
-          <button type="button" class="boton principal" onClick={() => carpeta.current?.click()}>
+          <button type="button" class="boton principal" onClick={() => elegir('carpeta')}>
             <Icono nombre="carpeta" />
             {t.inicio.carpeta}
           </button>
-          <button type="button" class="boton" onClick={() => archivo.current?.click()}>
+          <button type="button" class="boton" onClick={() => elegir('archivo')}>
             <Icono nombre="archivo" />
             {t.inicio.archivo}
           </button>
         </div>
         <p class="tenue">{t.inicio.ayuda}</p>
-        <p class="no-recuerda" data-prueba="no-recuerda">
+        <p class="no-recuerda" data-prueba="recuerdo">
           <Icono nombre="informacion" />
-          {t.noRecuerda}
+          {t.recuerdo[recuerda === 'no-disponible' ? 'noDisponible' : recuerda ? 'activado' : 'desactivado']}
         </p>
         <input ref={carpeta} data-prueba="carpeta" type="file" hidden {...CARPETA} onChange={alCambiar} />
         <input
@@ -83,7 +100,10 @@ export function TodoEnLocal() {
       <Icono nombre="escudo" />
       <div>
         <h2>{t.local.titulo}</h2>
-        <p>{t.local.texto}</p>
+        <p>
+          {t.local.texto}
+          {puedeRecordar() && ` ${t.local.recuerdo}`}
+        </p>
       </div>
     </div>
   );

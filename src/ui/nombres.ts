@@ -1,5 +1,3 @@
-import type { Tarjeta } from './galeria.ts';
-
 const LARGO_MAXIMO = 120;
 const RESERVADOS = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 /** Caracteres de control y los que invierten el texto: «foto‮gpj.exe» parecería una foto. */
@@ -27,7 +25,7 @@ function partir(nombre: string): { base: string; extension: string } {
 }
 
 /** Reparte los archivos en el ZIP sin que dos compartan nombre, ni siquiera en un disco que no distinga mayúsculas. */
-export function rutasDeZip(tarjetas: Tarjeta[], carpetaDe: ((t: Tarjeta) => string) | null): string[] {
+export function rutasDeZip<T extends { nombre: string }>(tarjetas: T[], carpetaDe: ((t: T) => string) | null): string[] {
   const usadas = new Set<string>();
   const siguiente = new Map<string, number>();
   return tarjetas.map((t) => {

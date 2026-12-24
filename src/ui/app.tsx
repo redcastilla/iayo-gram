@@ -1,24 +1,33 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { ArchivoSuelto } from '../fuentes/coleccion.ts';
 import { origenDe } from '../fuentes/entrada.ts';
+import { elegirEnDisco, leerElegidos, puedeRecordar, releer, type Elegido } from '../fuentes/manejadores.ts';
 import { plural, t } from '../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts';
-import { pedir } from '../worker/cliente.ts';
+import { crearCliente, pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
 import { Archivos } from './componentes/archivos.tsx';
 import { BarraProgreso, ZonaCarga } from './componentes/carga.tsx';
 import { Avisos, SelectorChats } from './componentes/chats.tsx';
+import { useDescargaZip } from './componentes/descarga.tsx';
+import { Dialogo } from './componentes/dialogo.tsx';
+import { PanelImportaciones } from './componentes/importaciones.tsx';
 import { Cabecera, Pie } from './componentes/marca.tsx';
+import { useImportaciones } from './estado-importaciones.ts';
+import { prepararExportacion } from './exportar.ts';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono } from './iconos.tsx';
+import { nombreInicial, recordable, tipoDe, type Importacion } from './importaciones.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
 type Vista =
   | { tipo: 'inicio' }
-  | { tipo: 'chats'; abierto: ResultadoAbrir }
-  | { tipo: 'ficha'; abierto: ResultadoAbrir; chat: ResumenChat; ficha: FichaChat };
+  | { tipo: 'chats'; importacion: string; abierto: ResultadoAbrir }
+  | { tipo: 'ficha'; importacion: string; abierto: ResultadoAbrir; chat: ResumenChat; ficha: FichaChat };
+
+/** Sesión de un chat: cada importación conserva las suyas mientras no se cierre la página. */
+const claveDe = (importacion: string, chat: string) => `${importacion}/${chat}`;
 
 export function App() {
   const [vista, setVista] = useState<Vista>({ tipo: 'inicio' });
@@ -26,9 +35,13 @@ export function App() {
   // Se conserva al entrar en un chat y volver.
   const [filtro, setFiltro] = useState<Filtro>(SIN_FILTRO);
   const [error, setError] = useState<CodigoError | null>(null);
-  /** Selección y papelera de cada chat, mientras siga abierta la exportación. */
+  const [nota, setNota] = useState<string | null>(null);
+  const [exportando, setExportando] = useState<{ progreso: Progreso; control: AbortController } | null>(null);
+  const importaciones = useImportaciones(setError);
+  /** Selección y papelera de cada chat, de todas las importaciones de la lista. */
   const sesiones = useRef(new Map<string, SesionGaleria>());
-  const zips = useRef<ReadonlySet<string>>(new Set());
+  /** Nombres de los ZIP abiertos: ninguna descarga debe llamarse igual. */
+  const zips = useRef(new Set<string>());
   const control = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
 
@@ -63,30 +76,118 @@ export function App() {
     }
   }
 
-  const verChat = async (abierto: ResultadoAbrir, chat: ResumenChat, senal: AbortSignal): Promise<Vista> => {
+  const verChat = async (
+    importacion: string,
+    abierto: ResultadoAbrir,
+    chat: ResumenChat,
+    senal: AbortSignal,
+  ): Promise<Vista> => {
     const ficha = await pedir('abrirChat', { clave: chat.clave }, { senal, alProgresar: setProgreso });
-    return { tipo: 'ficha', abierto, chat, ficha };
+    return { tipo: 'ficha', importacion, abierto, chat, ficha };
   };
 
-  const abrir = (archivos: Promise<ArchivoSuelto[]>) =>
-    trabajar(async (senal) => {
-      const elegidos = await archivos;
-      const origen = origenDe(elegidos);
-      const abierto = await pedir('abrir', { origen }, { senal, alProgresar: setProgreso });
+  const olvidarSesiones = (importacion: string) => {
+    for (const clave of sesiones.current.keys()) {
+      if (clave.startsWith(claveDe(importacion, ''))) sesiones.current.delete(clave);
+    }
+  };
+
+  /** Abre algo nuevo o, con `id`, una importación de la lista. */
+  const abrir = (obtener: (senal: AbortSignal) => Promise<Elegido>, id?: string) => {
+    setNota(null);
+    return trabajar(async (senal) => {
+      const elegido = await obtener(senal);
+      const abierto = await pedir('abrir', { origen: origenDe(elegido.archivos) }, { senal, alProgresar: setProgreso });
+      // El Worker ya tiene la nueva: si lo que sigue falla o se cancela, la vista anterior no vale.
+      setVista({ tipo: 'inicio' });
       setFiltro(SIN_FILTRO);
-      sesiones.current.clear();
-      zips.current = new Set(elegidos.map((a) => a.archivo.name.toLowerCase()).filter((n) => n.endsWith('.zip')));
+      anotarZips(elegido);
+      const registrada = await importaciones.registrar(elegido, nombreInicial(abierto, elegido.archivos), id);
+      if (registrada.otroContenido) olvidarSesiones(registrada.id);
       return abierto.chats.length === 1
-        ? verChat(abierto, abierto.chats[0]!, senal)
-        : { tipo: 'chats', abierto };
+        ? verChat(registrada.id, abierto, abierto.chats[0]!, senal)
+        : { tipo: 'chats', importacion: registrada.id, abierto };
     });
+  };
+
+  /** Con el selector que da acceso duradero. Si se cierra sin elegir, no pasa nada. */
+  const elegir = async (tipo: 'carpeta' | 'archivo', id?: string) => {
+    try {
+      const elegidos = await elegirEnDisco(tipo);
+      if (elegidos) await abrir((senal) => leerElegidos(elegidos, senal), id);
+    } catch (e) {
+      setError(codigoDe(e));
+    }
+  };
+
+  const anotarZips = ({ archivos }: Pick<Elegido, 'archivos'>) => {
+    for (const { archivo } of archivos) if (/\.zip$/i.test(archivo.name)) zips.current.add(archivo.name.toLowerCase());
+  };
+
+  /** Lo ya leído en esta sesión o, si solo se recuerda dónde está, lo que haya ahora en el disco. */
+  const leer = async ({ archivos, manejador }: Importacion, senal: AbortSignal): Promise<Elegido> => ({
+    archivos: archivos ?? (await releer(manejador!, senal)),
+    manejador,
+  });
+
+  const quitar = (i: Importacion) => {
+    importaciones.quitar(i.id);
+    olvidarSesiones(i.id);
+    if (activa === i.id) {
+      setVista({ tipo: 'inicio' });
+      void pedir('cerrar', {});
+    }
+    setNota(t.importaciones.quitada.replace('{detalle}', () => i.nombre));
+  };
+
+  const { pedirZip, dialogo } = useDescargaZip(zips.current, (r) => ('error' in r ? setError(r.error) : setNota(r.texto)));
+
+  /** Descarga los adjuntos sin abrir la importación ni tocar la que se está viendo. */
+  async function exportar(i: Importacion) {
+    const control = new AbortController();
+    const { signal: senal } = control;
+    const alProgresar = (progreso: Progreso) => setExportando({ progreso, control });
+    setError(null);
+    setNota(null);
+    alProgresar({ fase: 'abriendo', hechos: 0, total: 0 });
+    const cliente = crearCliente();
+    try {
+      const elegido = await leer(i, senal);
+      anotarZips(elegido);
+      const peticion = await prepararExportacion(
+        cliente.pedir,
+        origenDe(elegido.archivos),
+        (chat) => sesiones.current.get(claveDe(i.id, chat)),
+        { senal, alProgresar },
+      );
+      if (!peticion.entradas.length) setNota(t.importaciones.sinAdjuntos.replace('{detalle}', () => i.nombre));
+      // Desde aquí, la descarga se encarga de cerrar su Worker.
+      pedirZip({ ...peticion, contenido: i.nombre, cliente });
+    } catch (e) {
+      cliente.cerrar();
+      if (senal.aborted) setNota(t.zip.cancelado);
+      else setError(codigoDe(e));
+    } finally {
+      setExportando(null);
+    }
+  }
+
+  const alRecordar = async (activar: boolean) => {
+    if (activar) {
+      if (await importaciones.activar()) {
+        setNota(importaciones.lista.every(recordable) ? t.importaciones.activada : t.importaciones.activadaEnParte);
+      }
+    } else if (await importaciones.desactivar()) setNota(t.importaciones.borrado);
+  };
+
+  const activa = vista.tipo === 'inicio' ? null : vista.importacion;
 
   const encabezado = (nombre: string, detalle: string, accion?: ComponentChildren) =>
     vista.tipo !== 'inicio' && (
       <div class="encabezado">
         <div>
           {vista.tipo === 'ficha' && vista.abierto.chats.length > 1 && (
-            <button type="button" class="enlace" onClick={() => setVista({ tipo: 'chats', abierto: vista.abierto })}>
+            <button type="button" class="enlace" onClick={() => setVista({ tipo: 'chats', importacion: vista.importacion, abierto: vista.abierto })}>
               <Icono nombre="volver" />
               {t.volver}
             </button>
@@ -111,50 +212,84 @@ export function App() {
   return (
     <>
       <Cabecera />
-      <main>
-        {error && (
-          <div class="error" role="alert" data-prueba="error">
-            <Icono nombre="aviso" />
-            <p>{t.errores[error]}</p>
-            <button type="button" aria-label={t.cerrarAviso} onClick={() => setError(null)}>
-              <Icono nombre="cerrar" />
-            </button>
-          </div>
-        )}
-        {progreso ? (
-          <BarraProgreso progreso={progreso} alCancelar={() => control.current?.abort()} />
-        ) : vista.tipo === 'inicio' ? (
-          <ZonaCarga alElegir={abrir} />
-        ) : vista.tipo === 'chats' ? (
-          <>
-            {encabezado(t.exportacion, plural(t.chats, vista.abierto.chats.length))}
-            <Avisos avisos={vista.abierto.avisos} />
-            <SelectorChats
-              chats={vista.abierto.chats}
-              filtro={filtro}
-              alFiltrar={setFiltro}
-              alAbrir={(chat) => trabajar((senal) => verChat(vista.abierto, chat, senal))}
-            />
-          </>
-        ) : (
-          <Archivos
-            key={vista.chat.clave}
-            ficha={vista.ficha}
-            avisos={[...vista.abierto.avisos, ...vista.ficha.avisos]}
-            inicial={
-              sesiones.current.get(vista.chat.clave) ?? {
-                ...SESION_INICIAL,
-                // Sin archivos que ver, lo útil es la ficha.
-                vista: vista.ficha.estados.disponible ? 'todo' : 'ficha',
+      <div class="disposicion">
+        <PanelImportaciones
+          lista={importaciones.lista}
+          recuerda={importaciones.recuerda}
+          activa={activa}
+          ocupado={progreso !== null}
+          alRecordar={alRecordar}
+          alAbrir={(i) => abrir((senal) => leer(i, senal), i.id)}
+          alCambiar={importaciones.cambiar}
+          alExportar={exportar}
+          alReelegir={puedeRecordar() ? (i) => elegir(tipoDe(i), i.id) : null}
+          alQuitar={quitar}
+        />
+        <main>
+          {error && (
+            <div class="error" role="alert" data-prueba="error">
+              <Icono nombre="aviso" />
+              <p>{t.errores[error]}</p>
+              <button type="button" aria-label={t.cerrarAviso} onClick={() => setError(null)}>
+                <Icono nombre="cerrar" />
+              </button>
+            </div>
+          )}
+          {progreso ? (
+            <BarraProgreso progreso={progreso} alCancelar={() => control.current?.abort()} />
+          ) : vista.tipo === 'inicio' ? (
+            <ZonaCarga recuerda={importaciones.recuerda} alAbrir={abrir} alElegir={elegir} />
+          ) : vista.tipo === 'chats' ? (
+            <>
+              {encabezado(t.exportacion, plural(t.chats, vista.abierto.chats.length))}
+              <Avisos avisos={vista.abierto.avisos} />
+              <SelectorChats
+                chats={vista.abierto.chats}
+                filtro={filtro}
+                alFiltrar={setFiltro}
+                alAbrir={(chat) => trabajar((senal) => verChat(vista.importacion, vista.abierto, chat, senal))}
+              />
+            </>
+          ) : (
+            <Archivos
+              key={claveDe(vista.importacion, vista.chat.clave)}
+              ficha={vista.ficha}
+              avisos={[...vista.abierto.avisos, ...vista.ficha.avisos]}
+              inicial={
+                sesiones.current.get(claveDe(vista.importacion, vista.chat.clave)) ?? {
+                  ...SESION_INICIAL,
+                  // Sin archivos que ver, lo útil es la ficha.
+                  vista: vista.ficha.estados.disponible ? 'todo' : 'ficha',
+                }
               }
-            }
-            ocupados={zips.current}
-            encabezado={(accion) => encabezado(nombreDeChat(vista.chat), t.tipos[vista.chat.tipo], accion)}
-            alCambiar={(sesion) => sesiones.current.set(vista.chat.clave, sesion)}
-            alFallar={setError}
-          />
-        )}
-      </main>
+              ocupados={zips.current}
+              encabezado={(accion) => encabezado(nombreDeChat(vista.chat), t.tipos[vista.chat.tipo], accion)}
+              alCambiar={(sesion) => sesiones.current.set(claveDe(vista.importacion, vista.chat.clave), sesion)}
+              alFallar={setError}
+            />
+          )}
+        </main>
+      </div>
+      {exportando ? (
+        <Dialogo
+          etiqueta={t.importaciones.exportando}
+          clase="dialogo"
+          prueba="exportando"
+          alCerrar={() => exportando.control.abort()}
+        >
+          <BarraProgreso progreso={exportando.progreso} alCancelar={() => exportando.control.abort()} />
+        </Dialogo>
+      ) : (
+        dialogo
+      )}
+      {nota && (
+        <div class="nota general" role="status" data-prueba="nota-general">
+          <span>{nota}</span>
+          <button type="button" class="redondo" aria-label={t.cerrarAviso} onClick={() => setNota(null)}>
+            <Icono nombre="cerrar" />
+          </button>
+        </div>
+      )}
       <Pie />
     </>
   );

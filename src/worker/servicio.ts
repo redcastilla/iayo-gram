@@ -121,6 +121,13 @@ export class Servicio {
     return { chats: [...chats.values()].map((c) => c.resumen), archivos: coleccion.cantidad, avisos };
   }
 
+  /** Suelta lo abierto, al quitar esa importación de la lista. */
+  cerrar(): void {
+    this.coleccion = null;
+    this.chats = new Map();
+    this.abierto = null;
+  }
+
   /** `null` si los archivos no son de Telegram Desktop. */
   private async indexarHtml(
     { base, principal }: Exportacion,
