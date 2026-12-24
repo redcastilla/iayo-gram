@@ -57,6 +57,10 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
           </button>
         </div>
         <p class="tenue">{t.inicio.ayuda}</p>
+        <p class="no-recuerda" data-prueba="no-recuerda">
+          <Icono nombre="informacion" />
+          {t.noRecuerda}
+        </p>
         <input ref={carpeta} data-prueba="carpeta" type="file" hidden {...CARPETA} onChange={alCambiar} />
         <input
           ref={archivo}
@@ -68,14 +72,20 @@ export function ZonaCarga({ alElegir }: { alElegir: (archivos: Promise<ArchivoSu
           onChange={alCambiar}
         />
       </div>
-      <div class="panel local">
-        <Icono nombre="escudo" />
-        <div>
-          <h2>{t.local.titulo}</h2>
-          <p>{t.local.texto}</p>
-        </div>
-      </div>
+      <TodoEnLocal />
     </section>
+  );
+}
+
+export function TodoEnLocal() {
+  return (
+    <div class="panel local">
+      <Icono nombre="escudo" />
+      <div>
+        <h2>{t.local.titulo}</h2>
+        <p>{t.local.texto}</p>
+      </div>
+    </div>
   );
 }
 

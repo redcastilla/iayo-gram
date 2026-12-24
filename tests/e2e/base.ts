@@ -20,3 +20,6 @@ export const test = base.extend<{ app: Page }>({
 });
 
 export const dato = (page: Page, nombre: string) => page.locator(`[data-prueba="${nombre}"]`);
+
+/** Los chats se abren en sus archivos; la ficha es la última categoría. */
+export const verFicha = (page: Page) => dato(page, 'categorias').getByRole('button', { name: 'Ficha' }).click();

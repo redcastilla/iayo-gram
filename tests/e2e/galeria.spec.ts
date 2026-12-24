@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { aJson, chat, cuenta, mensaje, type Crudo } from '../sinteticos/generador.ts';
 import { png, tgs, wav, zipSimple } from '../sinteticos/medios.ts';
 import { ATAQUE, crearCarpeta, crearZip } from './apoyo.ts';
-import { dato, test } from './base.ts';
+import { dato, test, verFicha } from './base.ts';
 
 const ROJA = png(200, 30, 60);
 const AZUL = png(0, 77, 152);
@@ -43,11 +43,11 @@ const EXPORTACION = { 'result.json': aJson(chat(MENSAJES)), ...ARCHIVOS };
 
 const tarjetas = (app: Page) => dato(app, 'tarjetas').locator('.tarjeta');
 const boton = (app: Page, name: string | RegExp) => app.getByRole('button', { name });
+const resultados = (app: Page) => app.getByRole('checkbox', { name: 'Seleccionar resultados' });
 const categoria = (app: Page, name: string) => dato(app, 'categorias').getByRole('button', { name });
 
 async function abrirGaleria(app: Page, ruta: string) {
   await dato(app, statSync(ruta).isDirectory() ? 'carpeta' : 'archivo').setInputFiles(ruta);
-  await dato(app, 'pestanas').getByRole('button', { name: 'Archivos' }).click();
   await expect(dato(app, 'resumen')).not.toContainText('Buscando', { timeout: 20_000 });
 }
 
@@ -74,7 +74,7 @@ for (const tipo of ['carpeta', 'ZIP'] as const) {
       tipo === 'ZIP' ? await crearZip(info.outputPath('chat.zip'), EXPORTACION) : crearCarpeta(info.outputPath('chat'), EXPORTACION);
     await abrirGaleria(app, ruta);
     await expect(dato(app, 'categorias').getByRole('button')).toHaveText([
-      'Todo 7', 'Fotos 2', 'Notas de voz 1', 'Pegatinas 1', 'Documentos 3', 'Enlaces 1', 'No disponibles 1', 'Papelera 0',
+      'Todo 7', 'Fotos 2', 'Notas de voz 1', 'Pegatinas 1', 'Documentos 3', 'Enlaces 1', 'No disponibles 1', 'Papelera 0', 'Ficha',
     ]);
     await expect(tarjetas(app)).toHaveCount(7);
     await expect(tarjetas(app).first()).toContainText('En 2 mensajes');
@@ -82,16 +82,22 @@ for (const tipo of ['carpeta', 'ZIP'] as const) {
     await expect.poll(() => tarjetas(app).locator('img').evaluateAll((l) => l.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([64, 64]);
     await expect(tarjetas(app).locator('svg path').last()).toBeAttached();
     await expect(app).toHaveTitle('IAyo Gram');
+    // El audio se reproduce desde su tarjeta, y los documentos enseñan su extensión.
+    await expect.poll(() => tarjetas(app).locator('audio').evaluate((a) => (a as HTMLAudioElement).duration)).toBe(1);
+    await expect(tarjetas(app).locator('.extension').last()).toHaveText('.txt');
 
     // La selección se mantiene al cambiar de categoría, buscar y ordenar.
     await dato(app, 'buscar-archivo').fill('azul');
-    await boton(app, 'Seleccionar resultados').click();
+    await resultados(app).check();
     await categoria(app, 'Documentos').click();
     await dato(app, 'buscar-archivo').fill('.TXT');
     await dato(app, 'orden-archivos').selectOption('nombre');
     await expect(tarjetas(app)).toHaveCount(2);
-    await boton(app, 'Seleccionar resultados').click();
+    await resultados(app).check();
     await expect(dato(app, 'seleccion')).toContainText('3 seleccionados');
+    await expect(resultados(app)).toBeChecked();
+    await dato(app, 'buscar-archivo').fill('');
+    expect(await resultados(app).evaluate((c) => (c as HTMLInputElement).indeterminate)).toBe(true);
 
     let espera = app.waitForEvent('download');
     await boton(app, 'Descargar selección').click();
@@ -119,7 +125,7 @@ test('la papelera solo oculta: restaura todo igual y no toca la exportación', a
   const antes = huellas(carpeta);
   await abrirGaleria(app, carpeta);
   await categoria(app, 'Fotos').click();
-  await boton(app, 'Seleccionar resultados').click();
+  await resultados(app).check();
   await boton(app, 'Enviar roja.png a la papelera').click();
   await expect(tarjetas(app)).toHaveCount(1);
   await expect(dato(app, 'seleccion')).toContainText('1 seleccionado');
@@ -133,9 +139,8 @@ test('la papelera solo oculta: restaura todo igual y no toca la exportación', a
   expect(Object.keys(await contenido(await espera))).toEqual(['azul.png']);
 
   // Se conserva al ir a la ficha, que no cambia, y volver.
-  await dato(app, 'pestanas').getByRole('button', { name: 'Ficha' }).click();
+  await verFicha(app);
   await expect(dato(app, 'adjuntos')).toHaveText('9');
-  await dato(app, 'pestanas').getByRole('button', { name: 'Archivos' }).click();
   await categoria(app, 'Papelera').click();
   await expect(app.locator('.papelera')).toContainText('siguen en tu exportación');
   await expect(dato(app, 'papelera').locator('li')).toHaveCount(1);
@@ -144,7 +149,7 @@ test('la papelera solo oculta: restaura todo igual y no toca la exportación', a
   await categoria(app, 'Fotos').click();
   await expect(tarjetas(app).first()).toContainText('roja.png');
   await expect(dato(app, 'seleccion')).toContainText('2 seleccionados');
-  await boton(app, 'Enviar selección a la papelera').click();
+  await dato(app, 'seleccion').getByRole('button', { name: 'A la papelera' }).click();
   await expect(tarjetas(app)).toHaveCount(0);
   expect(huellas(carpeta)).toEqual(antes);
 });
@@ -215,7 +220,6 @@ test('cada chat de una cuenta conserva su selección', async ({ app }, info) => 
   await dato(app, 'carpeta').setInputFiles(carpeta);
   const entrar = async (nombre: string) => {
     await dato(app, 'chats').getByRole('button', { name: nombre }).click();
-    await dato(app, 'pestanas').getByRole('button', { name: 'Archivos' }).click();
   };
   await entrar('Uno');
   await app.getByRole('checkbox', { name: 'Seleccionar azul.png' }).check();
@@ -247,7 +251,7 @@ test('galería con 100.000 adjuntos: solo dibuja lo visible', async ({ app }, in
   await dato(app, 'buscar-archivo').fill('4321');
   await expect(tarjetas(app).first()).toContainText('4321.jpg');
   await dato(app, 'buscar-archivo').fill('');
-  await boton(app, 'Seleccionar resultados').click();
+  await resultados(app).check();
   await expect(dato(app, 'seleccion')).toContainText('60.000 seleccionados');
   await categoria(app, 'No disponibles').click();
   await expect(dato(app, 'faltan').locator('li').first()).toHaveAttribute('aria-setsize', '40000');
@@ -303,7 +307,7 @@ test('un ZIP grande avisa, se escribe en flujo y se puede cancelar', async ({ ap
 test('en móvil, la galería y el visor caben en la pantalla', async ({ app }, info) => {
   await app.setViewportSize({ width: 360, height: 740 });
   await abrirGaleria(app, crearCarpeta(info.outputPath('chat'), EXPORTACION));
-  await boton(app, 'Seleccionar resultados').click();
+  await resultados(app).check();
   const sobra = () => app.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(await sobra()).toBeLessThanOrEqual(0);
   await boton(app, 'Ver roja.png').click();

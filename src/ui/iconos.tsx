@@ -15,10 +15,19 @@ const TRAZOS = {
   foto: 'M4 5h16v14H4ZM4 16l4.5-4.5 3.5 3.5 3-3 5 5M15.5 9v.1',
   video: 'M3.5 6h12v12h-12ZM15.5 10.5l5-3v9l-5-3',
   voz: 'M12 3.5a2.7 2.7 0 0 0-2.7 2.7v5a2.7 2.7 0 0 0 5.4 0v-5A2.7 2.7 0 0 0 12 3.5ZM6 11a6 6 0 0 0 12 0M12 17v3.5',
+  buscar: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.3 15.3 20 20',
+  capas: 'M12 3.5 3.5 8l8.5 4.5L20.5 8ZM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5',
+  redondo: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM10 8.5v7l5.5-3.5Z',
+  gif: 'M4 5h16v14H4ZM10 9v6l5-3Z',
+  pegatina: 'M5.5 4h13A1.5 1.5 0 0 1 20 5.5V14l-6 6H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4ZM14 20v-4.5a1.5 1.5 0 0 1 1.5-1.5H20M9 9v.1M15 9v.1M8.5 12.5c1 1.5 4 2 5.5.5',
+  enlace: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1',
+  ficha: 'M4 5h16v14H4ZM9 9a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 9 9ZM6.500 16c.5-1.500 4.500-1.500 5 0M14.500 10H17.500M14.500 14H17.500',
   audio: 'M9 17.5V5.5l10-2v12M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
 } as const;
 
-export function Icono({ nombre }: { nombre: keyof typeof TRAZOS }) {
+export type NombreIcono = keyof typeof TRAZOS;
+
+export function Icono({ nombre }: { nombre: NombreIcono }) {
   return (
     <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">
       <path d={TRAZOS[nombre]} />

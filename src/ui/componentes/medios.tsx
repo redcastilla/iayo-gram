@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ClaseAdjunto, Elemento } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
 import { categoriaDe, type Categoria } from '../galeria.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, type NombreIcono } from '../iconos.tsx';
 import { leerPegatina } from '../pegatina.ts';
 
 export interface Archivo {
@@ -65,17 +65,37 @@ export function formatoDe({ clase, nombre, ruta }: Elemento): Formato {
   }
 }
 
-const ICONOS: Record<Categoria, Parameters<typeof Icono>[0]['nombre']> = {
+export const ICONOS: Record<Categoria, NombreIcono> = {
   fotos: 'foto',
   videos: 'video',
-  videomensajes: 'video',
+  videomensajes: 'redondo',
   voz: 'voz',
   audio: 'audio',
-  gif: 'video',
-  pegatinas: 'foto',
+  gif: 'gif',
+  pegatinas: 'pegatina',
   documentos: 'archivo',
 };
 export const IconoDe = ({ clase }: { clase: ClaseAdjunto }) => <Icono nombre={ICONOS[categoriaDe({ clase })]} />;
+
+/** Icono grande de una tarjeta sin imagen; en los documentos, con su extensión. */
+function Dibujo({ elemento }: { elemento: Elemento }) {
+  const extension = categoriaDe(elemento) === 'documentos' && /\.[a-z\d]{1,5}$/i.exec(elemento.nombre)?.[0].toLowerCase();
+  return (
+    <span class="dibujo">
+      <IconoDe clase={elemento.clase} />
+      {extension && <span class="extension">{extension}</span>}
+    </span>
+  );
+}
+
+/** Para no descomprimir archivos enormes solo por enseñar el reproductor en una tarjeta. */
+const AUDIO_EN_TARJETA = 50_000_000;
+
+export function Reproductor({ elemento }: { elemento: Elemento }) {
+  const archivo = useArchivo(elemento.tamano <= AUDIO_EN_TARJETA ? elemento.ruta : null, 80);
+  if (archivo === null || archivo === 'error') return null;
+  return <audio src={archivo.url} controls preload="metadata" aria-label={elemento.nombre} />;
+}
 
 export function Pegatina({ blob, animada }: { blob: Blob; animada: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
@@ -118,7 +138,7 @@ export function Previa({ elemento }: { elemento: Elemento }) {
   const propia = formato === 'imagen' || formato === 'tgs' || (formato === 'video' && elemento.tamano <= VIDEO_PEQUENO);
   const archivo = useArchivo(elemento.miniatura ?? (propia ? elemento.ruta : null), 80);
   const [fallo, setFallo] = useState(false);
-  if (fallo || archivo === null || archivo === 'error') return <IconoDe clase={elemento.clase} />;
+  if (fallo || archivo === null || archivo === 'error') return <Dibujo elemento={elemento} />;
   if (conMiniatura || formato === 'imagen') {
     return <img src={archivo.url} alt="" decoding="async" onError={() => setFallo(true)} />;
   }

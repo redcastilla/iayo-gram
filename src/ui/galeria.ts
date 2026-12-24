@@ -7,7 +7,7 @@ export const CATEGORIAS = [
   'fotos', 'videos', 'videomensajes', 'voz', 'audio', 'gif', 'pegatinas', 'documentos',
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
-export type VistaGaleria = 'todo' | Categoria | 'enlaces' | 'faltan' | 'papelera';
+export type VistaGaleria = 'todo' | Categoria | 'enlaces' | 'faltan' | 'papelera' | 'ficha';
 export type OrdenGaleria = 'original' | 'nombre' | 'tamano';
 
 const CATEGORIA_DE: Record<ClaseAdjunto, Categoria> = {

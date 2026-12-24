@@ -112,6 +112,9 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.ir(APP);
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('chat.zip'), CHAT));
     await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
+    await expect.poll(() => f.texto('categorias')).toContain('Ficha');
+    await f.evaluar(`document.querySelector('[data-prueba="categorias"] button:last-child').click()`);
+    await expect.poll(() => f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.texto('mensajes')).toBe('5');
     expect(await f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.evaluar('document.title')).toBe('IAyo Gram');
@@ -123,6 +126,9 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.ir(APP);
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('html.zip'), CHAT_HTML));
     await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
+    await expect.poll(() => f.texto('categorias')).toContain('Ficha');
+    await f.evaluar(`document.querySelector('[data-prueba="categorias"] button:last-child').click()`);
+    await expect.poll(() => f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.texto('mensajes')).toBe('5');
     expect(await f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.evaluar('document.title')).toBe('IAyo Gram');
@@ -139,8 +145,6 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
       'stickers/b.tgs': tgs(),
     };
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('medios.zip'), medios));
-    await expect.poll(() => f.texto('mensajes')).toBe('2');
-    await f.evaluar(`document.querySelector('[data-prueba="pestanas"] button:last-child').click()`);
     await expect.poll(() => f.evaluar(`document.querySelector('.tarjeta img')?.naturalWidth ?? 0`)).toBe(64);
     await expect.poll(() => f.evaluar(`document.querySelectorAll('.tarjeta .lottie svg path').length`)).toBeGreaterThan(0);
     await f.evaluar(`HTMLAnchorElement.prototype.click = function () { window.descarga = this.download }`);

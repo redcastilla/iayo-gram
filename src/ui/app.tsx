@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ArchivoSuelto } from '../fuentes/coleccion.ts';
 import { origenDe } from '../fuentes/entrada.ts';
@@ -8,7 +9,7 @@ import { pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
 import { Archivos } from './componentes/archivos.tsx';
 import { BarraProgreso, ZonaCarga } from './componentes/carga.tsx';
-import { Avisos, Ficha, SelectorChats } from './componentes/chats.tsx';
+import { Avisos, SelectorChats } from './componentes/chats.tsx';
 import { Cabecera, Pie } from './componentes/marca.tsx';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono } from './iconos.tsx';
@@ -25,7 +26,6 @@ export function App() {
   // Se conserva al entrar en un chat y volver.
   const [filtro, setFiltro] = useState<Filtro>(SIN_FILTRO);
   const [error, setError] = useState<CodigoError | null>(null);
-  const [pestana, setPestana] = useState<'ficha' | 'archivos'>('ficha');
   /** Selección y papelera de cada chat, mientras siga abierta la exportación. */
   const sesiones = useRef(new Map<string, SesionGaleria>());
   const zips = useRef<ReadonlySet<string>>(new Set());
@@ -65,7 +65,6 @@ export function App() {
 
   const verChat = async (abierto: ResultadoAbrir, chat: ResumenChat, senal: AbortSignal): Promise<Vista> => {
     const ficha = await pedir('abrirChat', { clave: chat.clave }, { senal, alProgresar: setProgreso });
-    setPestana('ficha');
     return { tipo: 'ficha', abierto, chat, ficha };
   };
 
@@ -81,6 +80,33 @@ export function App() {
         ? verChat(abierto, abierto.chats[0]!, senal)
         : { tipo: 'chats', abierto };
     });
+
+  const encabezado = (nombre: string, detalle: string, accion?: ComponentChildren) =>
+    vista.tipo !== 'inicio' && (
+      <div class="encabezado">
+        <div>
+          {vista.tipo === 'ficha' && vista.abierto.chats.length > 1 && (
+            <button type="button" class="enlace" onClick={() => setVista({ tipo: 'chats', abierto: vista.abierto })}>
+              <Icono nombre="volver" />
+              {t.volver}
+            </button>
+          )}
+          <h1 ref={titulo} tabIndex={-1} data-prueba="titulo">
+            {nombre}
+          </h1>
+          <p class="tenue">
+            {detalle} · {plural(t.archivos, vista.abierto.archivos)}
+          </p>
+        </div>
+        <div class="acciones">
+          <button type="button" class="boton" onClick={() => setVista({ tipo: 'inicio' })}>
+            <Icono nombre="carpeta" />
+            {t.abrirOtra}
+          </button>
+          {accion}
+        </div>
+      </div>
+    );
 
   return (
     <>
@@ -99,69 +125,34 @@ export function App() {
           <BarraProgreso progreso={progreso} alCancelar={() => control.current?.abort()} />
         ) : vista.tipo === 'inicio' ? (
           <ZonaCarga alElegir={abrir} />
-        ) : (
+        ) : vista.tipo === 'chats' ? (
           <>
-            <div class="encabezado">
-              <div>
-                {vista.tipo === 'ficha' && vista.abierto.chats.length > 1 && (
-                  <button
-                    type="button"
-                    class="enlace"
-                    onClick={() => setVista({ tipo: 'chats', abierto: vista.abierto })}
-                  >
-                    <Icono nombre="volver" />
-                    {t.volver}
-                  </button>
-                )}
-                <h1 ref={titulo} tabIndex={-1} data-prueba="titulo">
-                  {vista.tipo === 'ficha' ? nombreDeChat(vista.chat) : t.exportacion}
-                </h1>
-                <p class="tenue">
-                  {vista.tipo === 'ficha' ? t.tipos[vista.chat.tipo] : plural(t.chats, vista.abierto.chats.length)}
-                  {' · '}
-                  {plural(t.archivos, vista.abierto.archivos)}
-                </p>
-              </div>
-              <button type="button" class="boton" onClick={() => setVista({ tipo: 'inicio' })}>
-                <Icono nombre="carpeta" />
-                {t.abrirOtra}
-              </button>
-            </div>
+            {encabezado(t.exportacion, plural(t.chats, vista.abierto.chats.length))}
             <Avisos avisos={vista.abierto.avisos} />
-            {vista.tipo === 'ficha' && (
-              <nav class="pestanas" aria-label={t.pestanas.etiqueta} data-prueba="pestanas">
-                {(['ficha', 'archivos'] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    aria-current={pestana === p ? 'page' : undefined}
-                    onClick={() => setPestana(p)}
-                  >
-                    {t.pestanas[p]}
-                  </button>
-                ))}
-              </nav>
-            )}
-            {vista.tipo === 'ficha' && pestana === 'archivos' ? (
-              <Archivos
-                key={vista.chat.clave}
-                clave={vista.chat.clave}
-                inicial={sesiones.current.get(vista.chat.clave) ?? SESION_INICIAL}
-                ocupados={zips.current}
-                alCambiar={(sesion) => sesiones.current.set(vista.chat.clave, sesion)}
-                alFallar={setError}
-              />
-            ) : vista.tipo === 'ficha' ? (
-              <Ficha ficha={vista.ficha} />
-            ) : (
-              <SelectorChats
-                chats={vista.abierto.chats}
-                filtro={filtro}
-                alFiltrar={setFiltro}
-                alAbrir={(chat) => trabajar((senal) => verChat(vista.abierto, chat, senal))}
-              />
-            )}
+            <SelectorChats
+              chats={vista.abierto.chats}
+              filtro={filtro}
+              alFiltrar={setFiltro}
+              alAbrir={(chat) => trabajar((senal) => verChat(vista.abierto, chat, senal))}
+            />
           </>
+        ) : (
+          <Archivos
+            key={vista.chat.clave}
+            ficha={vista.ficha}
+            avisos={[...vista.abierto.avisos, ...vista.ficha.avisos]}
+            inicial={
+              sesiones.current.get(vista.chat.clave) ?? {
+                ...SESION_INICIAL,
+                // Sin archivos que ver, lo útil es la ficha.
+                vista: vista.ficha.estados.disponible ? 'todo' : 'ficha',
+              }
+            }
+            ocupados={zips.current}
+            encabezado={(accion) => encabezado(nombreDeChat(vista.chat), t.tipos[vista.chat.tipo], accion)}
+            alCambiar={(sesion) => sesiones.current.set(vista.chat.clave, sesion)}
+            alFallar={setError}
+          />
         )}
       </main>
       <Pie />

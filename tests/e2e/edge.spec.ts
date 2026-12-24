@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { aJson, chatGrande } from '../sinteticos/generador.ts';
 import { chatEnHtml } from '../sinteticos/html.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_GRANDE, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
-import { dato, test } from './base.ts';
+import { dato, test, verFicha } from './base.ts';
 
 async function soltar(page: Page, ruta: string) {
   const zona = (await dato(page, 'zona').boundingBox())!;
@@ -20,6 +20,7 @@ async function soltar(page: Page, ruta: string) {
 
 async function comprobarFicha(page: Page) {
   await expect(dato(page, 'titulo')).toHaveText(ATAQUE);
+  await verFicha(page);
   await expect(dato(page, 'mensajes')).toHaveText('5');
   await expect(dato(page, 'participantes')).toHaveText('4');
   await expect(dato(page, 'adjuntos')).toHaveText('4');
@@ -127,8 +128,8 @@ base('la CSP bloquea la red y los scripts ajenos', async ({ page }) => {
 });
 
 async function comprobarFichaHtml(page: Page) {
-  await expect(dato(page, 'avisos').first()).toContainText('La exportación está en HTML');
   await comprobarFicha(page);
+  await expect(dato(page, 'avisos').first()).toContainText('La exportación está en HTML');
 }
 
 test('HTML: abre una carpeta', async ({ app }, info) => {
@@ -175,10 +176,21 @@ test('HTML: abre 30.000 mensajes en 30 páginas sueltas', async ({ app }, info) 
 test('la ficha no repite la fecha y separa la información de las advertencias', async ({ app }, info) => {
   // Los cinco mensajes son del mismo día, y la carpeta trae los dos formatos.
   await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('doble'), { ...CHAT_HTML, ...CHAT }));
+  await expect(dato(app, 'hay-avisos')).toContainText('Hay 2 avisos');
+  await app.getByRole('button', { name: 'Ver en la ficha' }).click();
   await expect(app.locator('.fechas')).toHaveText('1 sept 2026');
   const informacion = app.locator('.informacion');
   await expect(informacion).toHaveText(['La exportación trae JSON y HTML. Se usa el JSON, que es más completo.']);
   await expect(app.locator('.advertencia')).toHaveCount(1);
   const fondo = (l: typeof informacion) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await fondo(informacion)).not.toBe(await fondo(app.locator('.advertencia')));
+});
+
+test('la pantalla de inicio explica que los chats no se recuerdan', async ({ app }, info) => {
+  await expect(dato(app, 'no-recuerda')).toHaveText('La aplicación no recuerda tus chats: ábrelos cada vez desde su carpeta.');
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), CHAT));
+  // Se entra directamente en los archivos.
+  await expect(dato(app, 'tarjetas').locator('.tarjeta')).toHaveCount(2);
+  await app.reload();
+  await expect(dato(app, 'zona')).toBeVisible();
 });

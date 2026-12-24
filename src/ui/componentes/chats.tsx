@@ -5,10 +5,10 @@ import { GRUPOS, SIN_FILTRO, filtrarChats, grupoDe, nombreDeChat, type Filtro, t
 
 /** No faltan datos ni hay nada que resolver: solo explica qué se ha hecho. */
 const INFORMATIVOS: ReadonlySet<CodigoAviso> = new Set<CodigoAviso>(['tambien_html']);
+export const informa = (a: Aviso): boolean => INFORMATIVOS.has(a.codigo);
 
 export function Avisos({ avisos }: { avisos: Aviso[] }) {
   if (!avisos.length) return null;
-  const informa = (a: Aviso) => INFORMATIVOS.has(a.codigo);
   return (
     <ul class="avisos" aria-label={t.ficha.avisos} data-prueba="avisos">
       {[...avisos.filter((a) => !informa(a)), ...avisos.filter(informa)].map((a) => (
@@ -117,7 +117,7 @@ export function SelectorChats({
 
 const MAX_PARTICIPANTES = 50;
 
-export function Ficha({ ficha }: { ficha: FichaChat }) {
+export function Ficha({ ficha, avisos }: { ficha: FichaChat; avisos: Aviso[] }) {
   const total = ficha.adjuntos.reduce((n, a) => n + a.total, 0);
   const motivos = (Object.entries(ficha.estados) as [EstadoArchivo, number][]).filter(
     ([estado]) => estado !== 'disponible',
@@ -149,7 +149,7 @@ export function Ficha({ ficha }: { ficha: FichaChat }) {
           </dd>
         </div>
       </dl>
-      <Avisos avisos={ficha.avisos} />
+      <Avisos avisos={avisos} />
       <div class="columnas">
         <section class="panel" aria-labelledby="titulo-participantes">
           <h2 id="titulo-participantes">{t.ficha.participantes}</h2>

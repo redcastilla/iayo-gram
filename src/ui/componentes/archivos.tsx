@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { diaDe, duracion, numero, plural, t, tamano } from '../../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
-import type { EnlaceChat, Faltante, Galeria } from '../../modelo/tipos.ts';
+import type { Aviso, EnlaceChat, Faltante, FichaChat, Galeria } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
 import { descargar } from '../descargas.ts';
 import {
@@ -20,32 +20,40 @@ import {
   type Tarjeta,
   type VistaGaleria,
 } from '../galeria.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, type NombreIcono } from '../iconos.tsx';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
+import { TodoEnLocal } from './carga.tsx';
+import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
-import { IconoDe, Previa } from './medios.tsx';
+import { ICONOS, IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 import { Ventana } from './ventana.tsx';
 import { Visor, detalles } from './visor.tsx';
 
 const sumar = (lista: Tarjeta[]) => lista.reduce((n, e) => n + e.tamano, 0);
 const alPulsarConTeclado = (e: MouseEvent) => e.detail === 0;
 
-/** Galería del chat abierto. */
+/** Un chat abierto: sus archivos por categorías y su ficha. */
 export function Archivos({
-  clave,
+  ficha,
+  avisos,
   inicial,
   ocupados,
+  encabezado,
   alCambiar,
   alFallar,
 }: {
-  clave: string;
+  ficha: FichaChat;
+  avisos: Aviso[];
   inicial: SesionGaleria;
   /** Nombres de los ZIP abiertos: ninguna descarga debe llamarse igual. */
   ocupados: ReadonlySet<string>;
+  /** Título del chat, con sitio para la descarga principal. */
+  encabezado: (accion?: ComponentChildren) => ComponentChildren;
   /** Guarda la sesión, para encontrarla igual al volver a este chat. */
   alCambiar: (sesion: SesionGaleria) => void;
   alFallar: (codigo: CodigoError) => void;
 }) {
+  const { clave } = ficha;
   const [sesion, setSesion] = useState(inicial);
   const [galeria, setGaleria] = useState<Galeria | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
@@ -70,6 +78,15 @@ export function Archivos({
     })();
     return () => control.abort();
   }, [clave]);
+
+  // Al reproducir un audio o un vídeo, se detiene el anterior.
+  useEffect(() => {
+    const alReproducir = ({ target }: Event) => {
+      for (const m of document.querySelectorAll('audio, video')) if (m !== target) (m as HTMLMediaElement).pause();
+    };
+    addEventListener('play', alReproducir, true);
+    return () => removeEventListener('play', alReproducir, true);
+  }, []);
 
   const { vista, busqueda, orden, seleccion, papelera, repetidos } = sesion;
   const tarjetas = useMemo(() => (galeria ? tarjetasDe(galeria, repetidos) : []), [galeria, repetidos]);
@@ -98,9 +115,12 @@ export function Archivos({
 
   if (!galeria) {
     return (
-      <p class="panel" role="status">
-        {t.galeria.cargando}
-      </p>
+      <>
+        {encabezado()}
+        <p class="panel" role="status">
+          {t.galeria.cargando}
+        </p>
+      </>
     );
   }
 
@@ -134,246 +154,285 @@ export function Archivos({
     }
   };
 
-  const esDeArchivos = vista !== 'enlaces' && vista !== 'faltan' && vista !== 'papelera';
+  const esDeArchivos = vista === 'todo' || CATEGORIAS.some((c) => c === vista);
+  const marcadas = visibles.reduce((n, e) => n + Number(seleccion.has(e.ruta)), 0);
   const vistas: VistaGaleria[] = [
     'todo',
     ...CATEGORIAS.filter((c) => tarjetas.some((e) => categoriaDe(e) === c)),
     ...(galeria.enlaces.length ? (['enlaces'] as const) : []),
     ...(galeria.faltan.length ? (['faltan'] as const) : []),
     'papelera',
+    'ficha',
   ];
 
+  const descarga = esDeArchivos && (
+    <button
+      type="button"
+      class="boton principal"
+      data-prueba="descargar-categoria"
+      disabled={!deCategoria.length}
+      onClick={() => comprimir(deCategoria, vista === 'todo' ? t.zip.todo : t.galeria.vistas[vista], vista === 'todo')}
+    >
+      <Icono nombre="descargar" />
+      {t.galeria.descargarCategoria.replace('{detalle}', t.galeria.vistas[vista].toLowerCase().replace('gif', 'GIF'))}
+    </button>
+  );
+
   return (
-    <section class="galeria" ref={zona} aria-label={t.pestanas.archivos} data-prueba="galeria">
-      <div class="pastillas" role="group" aria-label={t.galeria.categorias} data-prueba="categorias">
-        {vistas.map((v) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={vista === v}
-            onClick={() => {
-              setSesion({ ...sesion, vista: v, busqueda: '' });
-              setAbierta(null);
-            }}
-          >
-            {v === 'papelera' && <Icono nombre="papelera" />}
-            {t.galeria.vistas[v]} <span class="cantidad">{numero(cantidades.get(v) ?? 0)}</span>
-          </button>
-        ))}
-      </div>
-
-      {esDeArchivos && (
-        <>
-          <div class="filtros">
-            <Busqueda etiqueta={t.galeria.buscar} valor={busqueda} alEscribir={(b) => setSesion({ ...sesion, busqueda: b })} />
-            <label class="campo">
-              <span>{t.galeria.orden}</span>
-              <select
-                data-prueba="orden-archivos"
-                value={orden}
-                onChange={(e) => setSesion({ ...sesion, orden: e.currentTarget.value as OrdenGaleria })}
-              >
-                {(Object.entries(t.galeria.ordenes) as [OrdenGaleria, string][]).map(([valor, texto]) => (
-                  <option key={valor} value={valor}>
-                    {texto}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div class="barra">
-            <p class="tenue" role="status" data-prueba="resumen">
-              {plural(t.galeria.archivos, visibles.length)}
-              {visibles.length > 0 && ` · ${tamano(sumar(visibles))}`}
-              {repetidos === null && ` · ${t.galeria.buscandoRepetidos}`}
-            </p>
-            <div class="acciones">
-              <button
-                type="button"
-                class="boton"
-                disabled={!visibles.length}
-                onClick={() => setSesion(seleccionar(sesion, visibles.map((e) => e.ruta), true))}
-              >
-                <Icono nombre="marca" />
-                {t.galeria.seleccionarResultados}
-              </button>
-              <button
-                type="button"
-                class="boton"
-                data-prueba="descargar-categoria"
-                disabled={!deCategoria.length}
-                onClick={() => comprimir(deCategoria, vista === 'todo' ? t.zip.todo : t.galeria.vistas[vista], vista === 'todo')}
-              >
-                <Icono nombre="descargar" />
-                {plural(t.galeria.descargarCategoria, deCategoria.length, t.galeria.vistas[vista].toLowerCase())}
-              </button>
-            </div>
-          </div>
-          {elegidas.length > 0 && (
-            <div class="barra seleccion" data-prueba="seleccion">
-              <p role="status">
-                {plural(t.galeria.seleccionados, elegidas.length)} · {tamano(sumar(elegidas))}
-              </p>
-              <div class="acciones">
-                <button type="button" class="boton" onClick={() => setSesion({ ...sesion, seleccion: new Set() })}>
-                  {t.galeria.quitarSeleccion}
-                </button>
-                <button type="button" class="boton peligro" onClick={() => quitar(elegidas.map((e) => e.ruta))}>
-                  <Icono nombre="papelera" />
-                  {t.galeria.seleccionAPapelera}
-                </button>
-                <button type="button" class="boton principal" onClick={() => comprimir(elegidas, t.zip.seleccion, true)}>
-                  <Icono nombre="descargar" />
-                  {t.galeria.descargarSeleccion}
-                </button>
-              </div>
-            </div>
-          )}
-          {visibles.length ? (
-            <Ventana
-              key={`${vista}-${orden}-${busqueda}`}
-              total={visibles.length}
-              anchoMinimo={10.5}
-              alto={17}
-              etiqueta={t.galeria.vistas[vista]}
-              prueba="tarjetas"
-              clave={(i) => visibles[i]!.ruta}
-            >
-              {(i) => {
-                const e = visibles[i]!;
-                return (
-                  <TarjetaArchivo
-                    tarjeta={e}
-                    indice={i}
-                    marcada={seleccion.has(e.ruta)}
-                    alVer={() => setAbierta(i)}
-                    alMarcar={(marcar) => setSesion(seleccionar(sesion, [e.ruta], marcar))}
-                    alDescargar={() => void descargarUna(e)}
-                    alQuitar={(conTeclado) => {
-                      quitar([e.ruta]);
-                      if (conTeclado) enfocar(i, '.a-papelera');
-                    }}
-                  />
-                );
+    <>
+      {encabezado(descarga)}
+      <section class="galeria" ref={zona} aria-label={t.galeria.archivosDelChat} data-prueba="galeria">
+        <div class="categorias" role="group" aria-label={t.galeria.categorias} data-prueba="categorias">
+          {vistas.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={vista === v}
+              onClick={() => {
+                setSesion({ ...sesion, vista: v, busqueda: '' });
+                setAbierta(null);
               }}
-            </Ventana>
-          ) : (
-            <p class="panel">{deCategoria.length ? t.galeria.sinResultados : t.galeria.vacia}</p>
-          )}
-        </>
-      )}
+            >
+              <Icono nombre={ICONO_DE_VISTA[v]} />
+              {t.galeria.vistas[v]}
+              {v !== 'ficha' && <span class="cantidad"> {numero(cantidades.get(v) ?? 0)}</span>}
+            </button>
+          ))}
+        </div>
 
-      {vista === 'enlaces' && (
-        <Lista
-          datos={galeria.enlaces}
-          busqueda={busqueda}
-          alBuscar={(b) => setSesion({ ...sesion, busqueda: b })}
-          etiquetaBusqueda={t.galeria.buscarEnlace}
-          texto={(e: EnlaceChat) => e.url}
-          prueba="enlaces"
-          etiqueta={t.galeria.vistas.enlaces}
-        >
-          {(e) => (
-            <>
-              <a class="cortado" href={e.url} target="_blank" rel="noopener noreferrer" title={e.url}>
-                {e.url}
-              </a>
-              <span class="tenue">{[diaDe(e), plural(t.galeria.enMensajes, e.mensajes)].filter(Boolean).join(' · ')}</span>
-            </>
-          )}
-        </Lista>
-      )}
+        {avisos.length > 0 && vista !== 'ficha' && (
+          <p class={avisos.every(informa) ? 'hay-avisos informacion' : 'hay-avisos'} data-prueba="hay-avisos">
+            <Icono nombre={avisos.every(informa) ? 'informacion' : 'aviso'} />
+            {plural(t.galeria.hayAvisos, avisos.length)}
+            <button type="button" class="enlace" onClick={() => setSesion({ ...sesion, vista: 'ficha', busqueda: '' })}>
+              {t.galeria.verAvisos}
+            </button>
+          </p>
+        )}
 
-      {vista === 'faltan' && (
-        <>
-          <p class="panel">{t.faltan.explicacion}</p>
+        {vista === 'ficha' && <Ficha ficha={ficha} avisos={avisos} />}
+
+        {esDeArchivos && (
+          <>
+            <div class="filtros">
+              <Busqueda etiqueta={t.galeria.buscar} valor={busqueda} alEscribir={(b) => setSesion({ ...sesion, busqueda: b })} />
+              <label class="orden">
+                <span>{t.galeria.orden}</span>
+                <select
+                  data-prueba="orden-archivos"
+                  value={orden}
+                  onChange={(e) => setSesion({ ...sesion, orden: e.currentTarget.value as OrdenGaleria })}
+                >
+                  {(Object.entries(t.galeria.ordenes) as [OrdenGaleria, string][]).map(([valor, texto]) => (
+                    <option key={valor} value={valor}>
+                      {texto}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div class={elegidas.length ? 'barra con-seleccion' : 'barra'}>
+              <div class="barra-resultados">
+                <label class="marcar">
+                  <input
+                    type="checkbox"
+                    disabled={!visibles.length}
+                    checked={visibles.length > 0 && marcadas === visibles.length}
+                    indeterminate={marcadas > 0 && marcadas < visibles.length}
+                    onChange={() =>
+                      setSesion(seleccionar(sesion, visibles.map((e) => e.ruta), marcadas < visibles.length))
+                    }
+                  />
+                  {t.galeria.seleccionarResultados}
+                </label>
+                <p class="tenue" role="status" data-prueba="resumen">
+                  {plural(t.galeria.archivos, visibles.length)}
+                  {visibles.length > 0 && ` · ${tamano(sumar(visibles))}`}
+                  {repetidos === null && ` · ${t.galeria.buscandoRepetidos}`}
+                </p>
+              </div>
+              {elegidas.length > 0 && (
+                <div class="acciones" data-prueba="seleccion">
+                  <p role="status">
+                    {plural(t.galeria.seleccionados, elegidas.length)} · {tamano(sumar(elegidas))}
+                  </p>
+                  <button type="button" class="boton" onClick={() => setSesion({ ...sesion, seleccion: new Set() })}>
+                    {t.galeria.quitarSeleccion}
+                  </button>
+                  <button type="button" class="boton peligro" onClick={() => quitar(elegidas.map((e) => e.ruta))}>
+                    <Icono nombre="papelera" />
+                    {t.galeria.seleccionAPapelera}
+                  </button>
+                  <button type="button" class="boton principal" onClick={() => comprimir(elegidas, t.zip.seleccion, true)}>
+                    <Icono nombre="descargar" />
+                    {t.galeria.descargarSeleccion}
+                  </button>
+                </div>
+              )}
+            </div>
+            {visibles.length ? (
+              <Ventana
+                key={`${vista}-${orden}-${busqueda}`}
+                total={visibles.length}
+                anchoMinimo={13}
+                alto={17.5}
+                etiqueta={t.galeria.vistas[vista]}
+                prueba="tarjetas"
+                clave={(i) => visibles[i]!.ruta}
+              >
+                {(i) => {
+                  const e = visibles[i]!;
+                  return (
+                    <TarjetaArchivo
+                      tarjeta={e}
+                      indice={i}
+                      marcada={seleccion.has(e.ruta)}
+                      alVer={() => setAbierta(i)}
+                      alMarcar={(marcar) => setSesion(seleccionar(sesion, [e.ruta], marcar))}
+                      alDescargar={() => void descargarUna(e)}
+                      alQuitar={(conTeclado) => {
+                        quitar([e.ruta]);
+                        if (conTeclado) enfocar(i, '.a-papelera');
+                      }}
+                    />
+                  );
+                }}
+              </Ventana>
+            ) : (
+              <p class="panel">{deCategoria.length ? t.galeria.sinResultados : t.galeria.vacia}</p>
+            )}
+          </>
+        )}
+
+        {vista === 'enlaces' && (
           <Lista
-            datos={galeria.faltan}
+            datos={galeria.enlaces}
             busqueda={busqueda}
             alBuscar={(b) => setSesion({ ...sesion, busqueda: b })}
-            etiquetaBusqueda={t.galeria.buscar}
-            texto={(f: Faltante) => f.nombre ?? ''}
-            prueba="faltan"
-            etiqueta={t.galeria.vistas.faltan}
+            etiquetaBusqueda={t.galeria.buscarEnlace}
+            texto={(e: EnlaceChat) => e.url}
+            prueba="enlaces"
+            etiqueta={t.galeria.vistas.enlaces}
           >
-            {(f) => (
+            {(e) => (
               <>
-                <span class="cortado" title={f.nombre ?? ''}>
-                  <IconoDe clase={f.clase} /> <strong>{f.nombre ?? t.faltan.sinNombre}</strong>
-                </span>
-                <span class="tenue cortado">
-                  {[
-                    t.faltan.motivos[f.estado],
-                    diaDe(f),
-                    f.tamano !== null &&
-                      (f.tamanoAproximado ? t.faltan.aproximado.replace('{detalle}', tamano(f.tamano)) : tamano(f.tamano)),
-                    f.duracion !== null && duracion(f.duracion),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <a class="cortado" href={e.url} target="_blank" rel="noopener noreferrer" title={e.url}>
+                  {e.url}
+                </a>
+                <span class="tenue">{[diaDe(e), plural(t.galeria.enMensajes, e.mensajes)].filter(Boolean).join(' · ')}</span>
               </>
             )}
           </Lista>
-        </>
-      )}
+        )}
 
-      {vista === 'papelera' && (
-        <Papelera
-          ocultas={tarjetas.filter((e) => papelera.has(e.ruta))}
-          alRestaurar={(rutas, indice) => {
-            setSesion(restaurar(sesion, rutas));
-            setNota(null);
-            if (indice !== null) enfocar(indice, '.a-restaurar');
-          }}
-        />
-      )}
-
-      {abierta !== null && visibles[abierta] && (
-        <Visor
-          tarjetas={visibles}
-          indice={abierta}
-          seleccionada={seleccion.has(visibles[abierta].ruta)}
-          alMover={setAbierta}
-          alSeleccionar={(marcar) => setSesion(seleccionar(sesion, [visibles[abierta]!.ruta], marcar))}
-          alQuitar={() => {
-            quitar([visibles[abierta]!.ruta]);
-            setAbierta(visibles.length === 1 ? null : Math.min(abierta, visibles.length - 2));
-          }}
-          alCerrar={() => setAbierta(null)}
-        />
-      )}
-      {dialogo}
-      {nota && (
-        <div class="nota" role="status" data-prueba="nota">
-          <span>{nota.texto}</span>
-          {nota.deshacer && (
-            <button
-              type="button"
-              class="enlace"
-              onClick={(e) => {
-                setSesion(restaurar(sesion, nota.deshacer!));
-                setNota(null);
-                if (alPulsarConTeclado(e)) enfocar(0, '.a-papelera');
-              }}
+        {vista === 'faltan' && (
+          <>
+            <p class="panel">{t.faltan.explicacion}</p>
+            <Lista
+              datos={galeria.faltan}
+              busqueda={busqueda}
+              alBuscar={(b) => setSesion({ ...sesion, busqueda: b })}
+              etiquetaBusqueda={t.galeria.buscar}
+              texto={(f: Faltante) => f.nombre ?? ''}
+              prueba="faltan"
+              etiqueta={t.galeria.vistas.faltan}
             >
-              {t.papelera.deshacer}
+              {(f) => (
+                <>
+                  <span class="cortado" title={f.nombre ?? ''}>
+                    <IconoDe clase={f.clase} /> <strong>{f.nombre ?? t.faltan.sinNombre}</strong>
+                  </span>
+                  <span class="tenue cortado">
+                    {[
+                      t.faltan.motivos[f.estado],
+                      diaDe(f),
+                      f.tamano !== null &&
+                        (f.tamanoAproximado ? t.faltan.aproximado.replace('{detalle}', tamano(f.tamano)) : tamano(f.tamano)),
+                      f.duracion !== null && duracion(f.duracion),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </>
+              )}
+            </Lista>
+          </>
+        )}
+
+        {vista === 'papelera' && (
+          <Papelera
+            ocultas={tarjetas.filter((e) => papelera.has(e.ruta))}
+            alRestaurar={(rutas, indice) => {
+              setSesion(restaurar(sesion, rutas));
+              setNota(null);
+              if (indice !== null) enfocar(indice, '.a-restaurar');
+            }}
+          />
+        )}
+
+        {abierta !== null && visibles[abierta] && (
+          <Visor
+            tarjetas={visibles}
+            indice={abierta}
+            seleccionada={seleccion.has(visibles[abierta].ruta)}
+            alMover={setAbierta}
+            alSeleccionar={(marcar) => setSesion(seleccionar(sesion, [visibles[abierta]!.ruta], marcar))}
+            alQuitar={() => {
+              quitar([visibles[abierta]!.ruta]);
+              setAbierta(visibles.length === 1 ? null : Math.min(abierta, visibles.length - 2));
+            }}
+            alCerrar={() => setAbierta(null)}
+          />
+        )}
+        {dialogo}
+        {nota && (
+          <div class="nota" role="status" data-prueba="nota">
+            <span>{nota.texto}</span>
+            {nota.deshacer && (
+              <button
+                type="button"
+                class="enlace"
+                onClick={(e) => {
+                  setSesion(restaurar(sesion, nota.deshacer!));
+                  setNota(null);
+                  if (alPulsarConTeclado(e)) enfocar(0, '.a-papelera');
+                }}
+              >
+                {t.papelera.deshacer}
+              </button>
+            )}
+            <button type="button" class="redondo" aria-label={t.cerrarAviso} onClick={() => setNota(null)}>
+              <Icono nombre="cerrar" />
             </button>
-          )}
-          <button type="button" class="redondo" aria-label={t.cerrarAviso} onClick={() => setNota(null)}>
-            <Icono nombre="cerrar" />
-          </button>
-        </div>
-      )}
-    </section>
+          </div>
+        )}
+      </section>
+      <TodoEnLocal />
+    </>
   );
 }
 
+const ICONO_DE_VISTA: Record<VistaGaleria, NombreIcono> = {
+  ...ICONOS,
+  todo: 'capas',
+  enlaces: 'enlace',
+  faltan: 'aviso',
+  papelera: 'papelera',
+  ficha: 'ficha',
+};
+
 function Busqueda({ etiqueta, valor, alEscribir }: { etiqueta: string; valor: string; alEscribir: (v: string) => void }) {
   return (
-    <label class="campo buscar">
-      <span>{etiqueta}</span>
-      <input type="search" data-prueba="buscar-archivo" value={valor} onInput={(e) => alEscribir(e.currentTarget.value)} />
+    <label class="busqueda">
+      <Icono nombre="buscar" />
+      <input
+        type="search"
+        aria-label={etiqueta}
+        placeholder={etiqueta}
+        data-prueba="buscar-archivo"
+        value={valor}
+        onInput={(e) => alEscribir(e.currentTarget.value)}
+      />
     </label>
   );
 }
@@ -396,12 +455,16 @@ function TarjetaArchivo({
   alQuitar: (conTeclado: boolean) => void;
 }) {
   const con = (texto: string) => texto.replace('{detalle}', () => tarjeta.nombre);
+  const sonora = formatoDe(tarjeta) === 'audio';
   return (
     <article class={marcada ? 'tarjeta marcada' : 'tarjeta'} data-indice={indice}>
-      <button type="button" class="tarjeta-vista" aria-label={con(t.galeria.ver)} onClick={alVer}>
-        {tarjeta.spoiler ? <span class="tenue">{t.galeria.spoiler}</span> : <Previa elemento={tarjeta} />}
-        {tarjeta.duracion !== null && <span class="tarjeta-duracion">{duracion(tarjeta.duracion)}</span>}
-      </button>
+      <div class="tarjeta-previa">
+        <button type="button" class="tarjeta-vista" aria-label={con(t.galeria.ver)} onClick={alVer}>
+          {tarjeta.spoiler ? <span class="tenue">{t.galeria.spoiler}</span> : <Previa elemento={tarjeta} />}
+          {tarjeta.duracion !== null && !sonora && <span class="tarjeta-duracion">{duracion(tarjeta.duracion)}</span>}
+        </button>
+        {sonora && <Reproductor elemento={tarjeta} />}
+      </div>
       <input
         type="checkbox"
         aria-label={con(t.galeria.seleccionar)}
@@ -412,14 +475,14 @@ function TarjetaArchivo({
         <p class="cortado" title={tarjeta.nombre}>
           {tarjeta.nombre}
         </p>
-        <p class="tenue" title={detalles(tarjeta)}>
-          {[tamano(tarjeta.tamano), tarjeta.mensajes > 1 ? plural(t.galeria.enMensajes, tarjeta.mensajes) : diaDe(tarjeta)]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
       </div>
-      <div class="tarjeta-acciones">
-        <button type="button" class="redondo" aria-label={con(t.galeria.descargar)} onClick={alDescargar}>
+      <div class="tarjeta-pie">
+        <p class="tenue" title={detalles(tarjeta)}>
+          {tamano(tarjeta.tamano)}
+          <br />
+          {tarjeta.mensajes > 1 ? plural(t.galeria.enMensajes, tarjeta.mensajes) : diaDe(tarjeta)}
+        </p>
+        <button type="button" class="redondo a-descargar" aria-label={con(t.galeria.descargar)} onClick={alDescargar}>
           <Icono nombre="descargar" />
         </button>
         <button
