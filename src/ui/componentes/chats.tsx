@@ -1,15 +1,19 @@
-import { dia, numero, plural, t } from '../../i18n/indice.ts';
-import type { Aviso, EstadoArchivo, FichaChat, ResumenChat } from '../../modelo/tipos.ts';
+import { numero, plural, rangoDeDias, t } from '../../i18n/indice.ts';
+import type { Aviso, CodigoAviso, EstadoArchivo, FichaChat, ResumenChat } from '../../modelo/tipos.ts';
 import { Icono } from '../iconos.tsx';
 import { GRUPOS, SIN_FILTRO, filtrarChats, grupoDe, nombreDeChat, type Filtro, type Grupo, type Orden } from '../selector.ts';
 
+/** No faltan datos ni hay nada que resolver: solo explica qué se ha hecho. */
+const INFORMATIVOS: ReadonlySet<CodigoAviso> = new Set<CodigoAviso>(['tambien_html']);
+
 export function Avisos({ avisos }: { avisos: Aviso[] }) {
   if (!avisos.length) return null;
+  const informa = (a: Aviso) => INFORMATIVOS.has(a.codigo);
   return (
     <ul class="avisos" aria-label={t.ficha.avisos} data-prueba="avisos">
-      {avisos.map((a) => (
-        <li key={a.codigo}>
-          <Icono nombre="aviso" />
+      {[...avisos.filter((a) => !informa(a)), ...avisos.filter(informa)].map((a) => (
+        <li key={a.codigo} class={informa(a) ? 'informacion' : 'advertencia'}>
+          <Icono nombre={informa(a) ? 'informacion' : 'aviso'} />
           <span>{plural(t.avisos[a.codigo], a.cantidad, a.detalle?.join(', '))}</span>
         </li>
       ))}
@@ -141,7 +145,7 @@ export function Ficha({ ficha }: { ficha: FichaChat }) {
           <dd class="fechas">
             {ficha.primera === null || ficha.ultima === null
               ? t.ficha.sinFechas
-              : `${dia(ficha.primera)} – ${dia(ficha.ultima)}`}
+              : rangoDeDias(ficha.primera, ficha.ultima)}
           </dd>
         </div>
       </dl>

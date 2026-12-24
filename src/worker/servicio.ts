@@ -11,16 +11,19 @@ import {
   TIPOS_CHAT,
   type Aviso,
   type FichaChat,
+  type Galeria,
   type Mensaje,
   type ResultadoAbrir,
   type ResumenChat,
   type TipoChat,
 } from '../modelo/tipos.ts';
 import { AlmacenChat, type FuentePaginas } from './almacen.ts';
+import { crearZip, type EntradaZip, type ResultadoZip } from './comprimir.ts';
+import { buscarRepetidos } from './repetidos.ts';
 
 export type Origen = { tipo: 'archivos'; archivos: ArchivoSuelto[] } | { tipo: 'zip'; zip: File };
 
-export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo';
+export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'repetidos' | 'comprimiendo';
 export interface Progreso {
   fase: Fase;
   hechos: number;
@@ -191,9 +194,43 @@ export class Servicio {
     return this.abierto!.almacen.mensajes(desde, hasta);
   }
 
-  async archivo(ruta: string): Promise<Blob> {
+  async galeria(clave: string, opciones: Opciones = {}): Promise<Galeria> {
+    await this.abrirChat(clave, opciones);
+    const archivos = this.archivos();
+    return this.abierto!.almacen.galeria((ruta) => archivos.buscar(ruta)?.tamano ?? 0);
+  }
+
+  /** Grupos de rutas con el mismo contenido. Se pide aparte porque puede tardar. */
+  async repetidos(rutas: string[], { senal, alProgresar }: Opciones = {}): Promise<string[][]> {
+    const archivos = this.archivos();
+    const entradas = rutas.map((ruta) => archivos.buscar(ruta)).filter((e) => e !== null);
+    return buscarRepetidos(entradas, {
+      senal,
+      alProgresar: (hechos, total) => alProgresar?.({ fase: 'repetidos', hechos, total }),
+    });
+  }
+
+  async archivo(ruta: string, { senal }: Opciones = {}): Promise<Blob> {
+    return this.archivos()
+      .obtener(ruta)
+      .obtener(senal ? { senal } : {});
+  }
+
+  async zip(
+    entradas: EntradaZip[],
+    salida: WritableStream<Uint8Array> | undefined,
+    { senal, alProgresar }: Opciones = {},
+  ): Promise<ResultadoZip> {
+    return crearZip(this.archivos(), entradas, {
+      salida,
+      senal,
+      alProgresar: (hechos, total) => alProgresar?.({ fase: 'comprimiendo', hechos, total }),
+    });
+  }
+
+  private archivos(): Coleccion {
     if (!this.coleccion) throw new ErrorApp('archivo_no_encontrado');
-    return this.coleccion.obtener(ruta).obtener();
+    return this.coleccion;
   }
 }
 

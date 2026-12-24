@@ -4,8 +4,19 @@ Gestor de conversaciones exportadas de Telegram. Todo se procesa en tu equipo: u
 servidor, sin analítica y sin conexión a internet.
 
 **En desarrollo.** De momento abre exportaciones de Telegram Desktop en formato JSON o HTML, de un chat o de la
-cuenta completa (carpeta, ZIP o archivos sueltos), y muestra la ficha de cada chat. Si puedes elegir, exporta en
+cuenta completa (carpeta, ZIP o archivos sueltos). Si puedes elegir, exporta en
 JSON: el HTML trae menos datos.
+
+- **Ficha** de cada chat: participantes, fechas, mensajes y adjuntos.
+- **Galería** por categorías, con búsqueda, visor de fotos, vídeo y audio, pegatinas animadas, enlaces y lista de
+  archivos que faltan con su motivo. Los archivos con contenido idéntico comparten tarjeta.
+- **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
+- **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
+  tu exportación.
+
+A partir de 500 MB, en Edge y Chrome el ZIP se escribe directamente en el disco con «Guardar como». Usa el nombre
+propuesto: si eliges un archivo que ya existe, el navegador lo vacía antes de que la aplicación pueda evitarlo. En
+Firefox el ZIP se prepara entero antes de guardarse, así que conviene descargar por categorías.
 
 ## Desarrollo
 

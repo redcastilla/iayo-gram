@@ -32,7 +32,13 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
     case 'mensajes':
       return servicio.mensajes(p.datos.clave, p.datos.desde, p.datos.hasta);
     case 'archivo':
-      return servicio.archivo(p.datos.ruta);
+      return servicio.archivo(p.datos.ruta, opciones);
+    case 'galeria':
+      return servicio.galeria(p.datos.clave, opciones);
+    case 'repetidos':
+      return servicio.repetidos(p.datos.rutas, opciones);
+    case 'zip':
+      return servicio.zip(p.datos.entradas, p.datos.salida, opciones);
   }
 }
 

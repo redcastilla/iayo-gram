@@ -179,6 +179,47 @@ export interface FichaChat {
   avisos: Aviso[];
 }
 
+interface ConFecha {
+  /** Segundos Unix del primer mensaje en que aparece. */
+  fecha: number | null;
+  desfase: number | null;
+}
+
+/** Un archivo disponible de la galería. Si varios mensajes citan la misma ruta, solo hay uno. */
+export interface Elemento extends ConFecha {
+  /** También lo identifica. */
+  ruta: string;
+  clase: ClaseAdjunto;
+  nombre: string;
+  tamano: number;
+  /** Mensajes en los que aparece. */
+  mensajes: number;
+  duracion: number | null;
+  miniatura: string | null;
+  spoiler: boolean;
+}
+
+export interface Faltante extends ConFecha {
+  clase: ClaseAdjunto;
+  nombre: string | null;
+  estado: Exclude<EstadoArchivo, 'disponible'>;
+  tamano: number | null;
+  tamanoAproximado: boolean;
+  duracion: number | null;
+}
+
+export interface EnlaceChat extends ConFecha {
+  /** Ya validado: `http`, `https` o `mailto`. */
+  url: string;
+  mensajes: number;
+}
+
+export interface Galeria {
+  elementos: Elemento[];
+  faltan: Faltante[];
+  enlaces: EnlaceChat[];
+}
+
 export interface ResultadoAbrir {
   chats: ResumenChat[];
   archivos: number;

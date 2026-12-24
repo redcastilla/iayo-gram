@@ -1,5 +1,6 @@
 import { IDIOMA, t } from '../i18n/indice.ts';
 import type { ResumenChat, TipoChat } from '../modelo/tipos.ts';
+import { simplificar } from './texto.ts';
 
 export const GRUPOS = ['personales', 'grupos', 'canales', 'bots', 'otros'] as const;
 export type Grupo = (typeof GRUPOS)[number];
@@ -36,7 +37,6 @@ export function nombreDeChat(chat: ResumenChat): string {
   return grupo === 'grupos' ? t.sinNombre.grupo : grupo === 'canales' ? t.sinNombre.canal : t.sinNombre.cuenta;
 }
 
-const simplificar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const alfabetico = new Intl.Collator(IDIOMA, { numeric: true, sensitivity: 'base' });
 
 /** Busca sin distinguir acentos ni mayúsculas; con varias palabras, deben aparecer todas. */

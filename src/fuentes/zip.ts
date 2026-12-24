@@ -66,6 +66,7 @@ function entradaDeZip(e: FileEntry): EntradaArchivo {
   return {
     ruta: e.filename,
     tamano: e.uncompressedSize,
+    ...(e.crc32 === undefined ? {} : { crc: e.crc32 }),
     async obtener({ senal, alProgresar } = {}) {
       const extension = e.filename.slice(e.filename.lastIndexOf('.') + 1).toLowerCase();
       try {

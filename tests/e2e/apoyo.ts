@@ -1,4 +1,4 @@
-import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js/lib/zip-core.js';
+import { BlobWriter, Uint8ArrayReader, ZipWriter } from '@zip.js/zip.js/lib/zip-core.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -55,7 +55,7 @@ export const CUENTA_GRANDE = cuentaEnHtml(
   ),
 );
 
-export function crearCarpeta(base: string, archivos: Record<string, string>): string {
+export function crearCarpeta(base: string, archivos: Record<string, string | Buffer>): string {
   for (const [ruta, contenido] of Object.entries(archivos)) {
     const destino = join(base, ruta);
     mkdirSync(dirname(destino), { recursive: true });
@@ -64,10 +64,10 @@ export function crearCarpeta(base: string, archivos: Record<string, string>): st
   return base;
 }
 
-export async function crearZip(destino: string, archivos: Record<string, string>): Promise<string> {
+export async function crearZip(destino: string, archivos: Record<string, string | Buffer>): Promise<string> {
   const escritor = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
   for (const [ruta, contenido] of Object.entries(archivos)) {
-    await escritor.add(`ChatExport/${ruta}`, new TextReader(contenido));
+    await escritor.add(`ChatExport/${ruta}`, new Uint8ArrayReader(new Uint8Array(Buffer.from(contenido))));
   }
   mkdirSync(dirname(destino), { recursive: true });
   writeFileSync(destino, new Uint8Array(await (await escritor.close()).arrayBuffer()));

@@ -3,25 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { aJson, chatGrande } from '../sinteticos/generador.ts';
 import { chatEnHtml } from '../sinteticos/html.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_GRANDE, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
-
-/** Todos los tests fallan si hay una petición de red, un error o un bloqueo de la CSP. */
-const test = base.extend<{ app: Page }>({
-  app: async ({ page, context }, usar) => {
-    const problemas: string[] = [];
-    context.on('request', (r) => {
-      if (!/^(file|blob|data):/.test(r.url())) problemas.push(`red: ${r.url()}`);
-    });
-    page.on('pageerror', (e) => problemas.push(`error: ${e.message}`));
-    page.on('console', (m) => {
-      if (m.type() === 'error' || m.type() === 'warning') problemas.push(`consola: ${m.text()}`);
-    });
-    await page.goto(APP);
-    await usar(page);
-    expect(problemas).toEqual([]);
-  },
-});
-
-const dato = (page: Page, nombre: string) => page.locator(`[data-prueba="${nombre}"]`);
+import { dato, test } from './base.ts';
 
 async function soltar(page: Page, ruta: string) {
   const zona = (await dato(page, 'zona').boundingBox())!;
@@ -188,4 +170,15 @@ test('HTML: abre 30.000 mensajes en 30 páginas sueltas', async ({ app }, info) 
   await dato(app, 'archivo').setInputFiles(Array.from({ length: 30 }, (_, i) => `${carpeta}/messages${i ? i + 1 : ''}.html`));
   await expect(dato(app, 'mensajes')).toHaveText('30.000', { timeout: 30_000 });
   await expect(dato(app, 'participantes')).toHaveText('4');
+});
+
+test('la ficha no repite la fecha y separa la información de las advertencias', async ({ app }, info) => {
+  // Los cinco mensajes son del mismo día, y la carpeta trae los dos formatos.
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('doble'), { ...CHAT_HTML, ...CHAT }));
+  await expect(app.locator('.fechas')).toHaveText('1 sept 2026');
+  const informacion = app.locator('.informacion');
+  await expect(informacion).toHaveText(['La exportación trae JSON y HTML. Se usa el JSON, que es más completo.']);
+  await expect(app.locator('.advertencia')).toHaveCount(1);
+  const fondo = (l: typeof informacion) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await fondo(informacion)).not.toBe(await fondo(app.locator('.advertencia')));
 });

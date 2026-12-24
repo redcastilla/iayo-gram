@@ -14,6 +14,17 @@ describe('código fuente', () => {
       /innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|\beval\(|new Function|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/;
     for (const f of fuentes) expect(readFileSync(join(raiz, 'src', f), 'utf8'), f).not.toMatch(prohibido);
   });
+
+  it('no puede borrar, mover ni modificar archivos: solo crear el ZIP elegido en «Guardar como»', () => {
+    for (const f of fuentes) {
+      const codigo = readFileSync(join(raiz, 'src', f), 'utf8');
+      expect(codigo, f).not.toMatch(/removeEntry|\.move\(|requestPermission|showDirectoryPicker|showOpenFilePicker|readwrite/);
+      // Tampoco deja rastro de los chats en el navegador.
+      expect(codigo, f).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\./);
+      expect(codigo.match(/\w+\.remove\(\)/g) ?? [], f).toEqual(f.endsWith('descargas.ts') ? ['enlace.remove()'] : []);
+      if (!f.endsWith('descargas.ts')) expect(codigo, f).not.toMatch(/createWritable|showSaveFilePicker/);
+    }
+  });
 });
 
 describe('avisos de terceros', () => {

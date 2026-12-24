@@ -1,10 +1,15 @@
+import { nombreDe } from '../fuentes/rutas.ts';
+import { enlaceDe } from '../modelo/enlaces.ts';
 import { comprobarCancelacion } from '../modelo/errores.ts';
 import type {
   Adjunto,
   Aviso,
   CodigoAviso,
+  Elemento,
+  EnlaceChat,
   EstadoArchivo,
   FichaChat,
+  Galeria,
   Mensaje,
   Persona,
 } from '../modelo/tipos.ts';
@@ -28,6 +33,8 @@ export interface FuentePaginas {
 export interface AdjuntoIndexado {
   posicion: number;
   adjunto: Adjunto;
+  fecha: number | null;
+  desfase: number | null;
 }
 
 const PAGINAS_EN_MEMORIA = 12;
@@ -39,6 +46,7 @@ const PAGINAS_EN_MEMORIA = 12;
  */
 export class AlmacenChat {
   readonly adjuntos: AdjuntoIndexado[] = [];
+  private readonly enlaces = new Map<string, EnlaceChat>();
   /** Primera posición de cada página, más el total al final. */
   private readonly inicios: number[] = [0];
   private readonly fuente: FuentePaginas;
@@ -62,7 +70,9 @@ export class AlmacenChat {
       const inicio = almacen.inicios.at(-1)!;
       pagina.mensajes.forEach((m, i) => {
         ficha.anotar(m);
-        for (const adjunto of m.adjuntos) almacen.adjuntos.push({ posicion: inicio + i, adjunto });
+        const { fecha, desfase } = m;
+        for (const adjunto of m.adjuntos) almacen.adjuntos.push({ posicion: inicio + i, adjunto, fecha, desfase });
+        almacen.anotarEnlaces(m);
       });
       ficha.anotarPagina(pagina);
       almacen.inicios.push(inicio + pagina.mensajes.length);
@@ -74,6 +84,57 @@ export class AlmacenChat {
 
   get ficha(): FichaChat {
     return this.resumen;
+  }
+
+  private anotarEnlaces({ texto, fecha, desfase }: Mensaje): void {
+    const vistos = new Set<string>();
+    for (const f of texto) {
+      const url = enlaceDe(f);
+      if (url === null || vistos.has(url)) continue;
+      vistos.add(url);
+      const conocido = this.enlaces.get(url);
+      if (conocido) conocido.mensajes++;
+      else this.enlaces.set(url, { url, mensajes: 1, fecha, desfase });
+    }
+  }
+
+  /** @param tamanoDe Tamaño real de un archivo cargado; el que declara la exportación puede no serlo. */
+  galeria(tamanoDe: (ruta: string) => number): Galeria {
+    const elementos = new Map<string, Elemento>();
+    const faltan: Galeria['faltan'] = [];
+    for (const { adjunto: a, fecha, desfase } of this.adjuntos) {
+      if (a.estado !== 'disponible' || a.ruta === null) {
+        faltan.push({
+          clase: a.clase,
+          nombre: a.nombre ?? (a.ruta && nombreDe(a.ruta)),
+          estado: a.estado === 'disponible' ? 'no_encontrado' : a.estado,
+          tamano: a.tamano,
+          tamanoAproximado: a.tamanoAproximado,
+          duracion: a.duracion,
+          fecha,
+          desfase,
+        });
+        continue;
+      }
+      const conocido = elementos.get(a.ruta);
+      if (conocido) {
+        conocido.mensajes++;
+        continue;
+      }
+      elementos.set(a.ruta, {
+        ruta: a.ruta,
+        clase: a.clase,
+        nombre: a.nombre || nombreDe(a.ruta),
+        tamano: tamanoDe(a.ruta),
+        mensajes: 1,
+        duracion: a.duracion,
+        miniatura: a.miniatura?.estado === 'disponible' ? a.miniatura.ruta : null,
+        spoiler: a.spoiler,
+        fecha,
+        desfase,
+      });
+    }
+    return { elementos: [...elementos.values()], faltan, enlaces: [...this.enlaces.values()] };
   }
 
   get total(): number {

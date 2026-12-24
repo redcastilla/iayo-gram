@@ -4,6 +4,8 @@ import { normalizarRuta } from './rutas.ts';
 export interface EntradaArchivo {
   ruta: string;
   tamano: number;
+  /** Solo en un ZIP: lo declara su índice, así que sirve para descartar, no para confirmar. */
+  crc?: number;
   /** Los archivos de una carpeta se leen del disco; los de un ZIP se descomprimen al pedirlos. */
   obtener(opciones?: { senal?: AbortSignal; alProgresar?: (hechos: number, total: number) => void }): Promise<Blob>;
 }

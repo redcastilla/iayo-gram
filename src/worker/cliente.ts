@@ -45,7 +45,7 @@ motor.addEventListener('error', () => {
 export function pedir<O extends Operacion>(
   operacion: O,
   datos: Operaciones[O]['datos'],
-  opciones: { senal?: AbortSignal; alProgresar?: (p: Progreso) => void } = {},
+  opciones: { senal?: AbortSignal; alProgresar?: (p: Progreso) => void; transferir?: Transferable[] } = {},
 ): Promise<Operaciones[O]['resultado']> {
   const id = siguiente++;
   return new Promise((resolver, rechazar) => {
@@ -55,6 +55,6 @@ export function pedir<O extends Operacion>(
       alProgresar: opciones.alProgresar,
     });
     opciones.senal?.addEventListener('abort', () => motor.postMessage({ cancelar: id }), { once: true });
-    motor.postMessage({ id, operacion, datos });
+    motor.postMessage({ id, operacion, datos }, opciones.transferir ?? []);
   });
 }

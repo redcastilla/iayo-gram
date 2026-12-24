@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
+import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
+import { png, tgs } from '../sinteticos/medios.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
 
 /**
@@ -128,6 +130,22 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.ir(APP);
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('cuenta.zip'), CUENTA_HTML));
     await expect.poll(() => f.texto('chats')).toContain('Canal antiguo');
+
+    // Galería: miniatura visible, pegatina dibujada y ZIP creado.
+    await f.ir(APP);
+    const medios = {
+      'result.json': aJson(chat([mensaje(1, { photo: 'photos/a.png' }), mensaje(2, { file: 'stickers/b.tgs', media_type: 'sticker' })])),
+      'photos/a.png': png(0, 77, 152),
+      'stickers/b.tgs': tgs(),
+    };
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('medios.zip'), medios));
+    await expect.poll(() => f.texto('mensajes')).toBe('2');
+    await f.evaluar(`document.querySelector('[data-prueba="pestanas"] button:last-child').click()`);
+    await expect.poll(() => f.evaluar(`document.querySelector('.tarjeta img')?.naturalWidth ?? 0`)).toBe(64);
+    await expect.poll(() => f.evaluar(`document.querySelectorAll('.tarjeta .lottie svg path').length`)).toBeGreaterThan(0);
+    await f.evaluar(`HTMLAnchorElement.prototype.click = function () { window.descarga = this.download }`);
+    await f.evaluar(`document.querySelector('[data-prueba="descargar-categoria"]').click()`);
+    await expect.poll(() => f.evaluar('window.descarga ?? ""')).toMatch(/^iayo-gram-todo-.*\.zip$/);
     // Firefox pide datos propios al arrancar; solo cuentan las peticiones de la página.
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
   } finally {
