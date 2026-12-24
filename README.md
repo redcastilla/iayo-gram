@@ -21,10 +21,11 @@ JSON: el HTML trae menos datos.
 - Nada sale de tu equipo: la aplicación no se conecta a internet.
 - Por defecto no guarda nada. Al cerrar o recargar la página, la lista de importaciones se vacía.
 - Con la casilla «Recordar mis importaciones en este navegador» (Edge y Chrome), guarda en el navegador el nombre
-  de cada importación, su posición en la lista, la fecha y el acceso a su carpeta o ZIP. Nunca guarda mensajes ni
+  de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje y el acceso a su
+  carpeta o ZIP. Nunca guarda mensajes ni
   adjuntos. Al volver, el navegador puede pedirte permiso para leerla.
 - Los navegadores comparten ese espacio entre todos los HTML abiertos desde el disco: otro HTML local, abierto en el
-  mismo navegador, podría ver los nombres de la lista y de las carpetas. No actives la casilla en un equipo
+  mismo navegador, podría ver las fechas y los nombres de la lista y de las carpetas. No actives la casilla en un equipo
   compartido.
 - Al desactivar la casilla se borra todo lo guardado, y «Quitar de la lista» borra lo de esa importación. Tus
   exportaciones no se tocan. Ninguna página puede volver a leer lo borrado, pero el navegador puede tardar en

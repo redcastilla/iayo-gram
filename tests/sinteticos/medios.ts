@@ -1,5 +1,10 @@
-/** Fotos, audio, pegatinas y ZIP mínimos, creados aquí mismo. */
+/** Fotos, audio, vídeo, pegatinas y ZIP mínimos, todos sintéticos. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { crc32, deflateSync, gzipSync } from 'node:zlib';
+
+/** Carta de ajuste y un tono, cuatro segundos en H.264 y AAC, como los de Telegram. Creado con ffmpeg (`testsrc` y `sine`). */
+export const videomensaje = (): Buffer => readFileSync(join(import.meta.dirname, 'videomensaje.mp4'));
 
 /** PNG de un solo color. */
 export function png(rojo: number, verde: number, azul: number, lado = 64): Buffer {

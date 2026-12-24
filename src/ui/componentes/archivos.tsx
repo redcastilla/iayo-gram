@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { diaDe, duracion, numero, plural, t, tamano } from '../../i18n/indice.ts';
+import { diaDe, duracion, plural, t, tamano } from '../../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
 import type { Aviso, EnlaceChat, Faltante, FichaChat, Galeria } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
@@ -23,6 +23,7 @@ import {
 import { Icono, type NombreIcono } from '../iconos.tsx';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
 import { TodoEnLocal } from './carga.tsx';
+import { BarraCategorias } from './categorias.tsx';
 import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
 import { ICONOS, IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
@@ -182,23 +183,16 @@ export function Archivos({
     <>
       {encabezado(descarga)}
       <section class="galeria" ref={zona} aria-label={t.galeria.archivosDelChat} data-prueba="galeria">
-        <div class="categorias" role="group" aria-label={t.galeria.categorias} data-prueba="categorias">
-          {vistas.map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={vista === v}
-              onClick={() => {
-                setSesion({ ...sesion, vista: v, busqueda: '' });
-                setAbierta(null);
-              }}
-            >
-              <Icono nombre={ICONO_DE_VISTA[v]} />
-              {t.galeria.vistas[v]}
-              {v !== 'ficha' && <span class="cantidad"> {numero(cantidades.get(v) ?? 0)}</span>}
-            </button>
-          ))}
-        </div>
+        <BarraCategorias
+          vistas={vistas}
+          activa={vista}
+          iconos={ICONO_DE_VISTA}
+          cantidades={cantidades}
+          alElegir={(v) => {
+            setSesion({ ...sesion, vista: v, busqueda: '' });
+            setAbierta(null);
+          }}
+        />
 
         {avisos.length > 0 && vista !== 'ficha' && (
           <p class={avisos.every(informa) ? 'hay-avisos informacion' : 'hay-avisos'} data-prueba="hay-avisos">

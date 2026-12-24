@@ -81,7 +81,7 @@ export function App() {
     abierto: ResultadoAbrir,
     chat: ResumenChat,
     senal: AbortSignal,
-  ): Promise<Vista> => {
+  ): Promise<Extract<Vista, { tipo: 'ficha' }>> => {
     const ficha = await pedir('abrirChat', { clave: chat.clave }, { senal, alProgresar: setProgreso });
     return { tipo: 'ficha', importacion, abierto, chat, ficha };
   };
@@ -104,9 +104,10 @@ export function App() {
       anotarZips(elegido);
       const registrada = await importaciones.registrar(elegido, nombreInicial(abierto, elegido.archivos), id);
       if (registrada.otroContenido) olvidarSesiones(registrada.id);
-      return abierto.chats.length === 1
-        ? verChat(registrada.id, abierto, abierto.chats[0]!, senal)
-        : { tipo: 'chats', importacion: registrada.id, abierto };
+      if (abierto.chats.length > 1) return { tipo: 'chats', importacion: registrada.id, abierto };
+      const unico = await verChat(registrada.id, abierto, abierto.chats[0]!, senal);
+      importaciones.anotarPeriodo(registrada.id, unico.ficha);
+      return unico;
     });
   };
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { puedeRecordar, type Elegido } from '../fuentes/manejadores.ts';
 import type { CodigoError } from '../modelo/errores.ts';
+import type { FichaChat } from '../modelo/tipos.ts';
 import { huella, primerOrden, recordable, type Importacion } from './importaciones.ts';
 import { activarRecuerdo, actualizarRecordadas, leerRecordadas, olvidar, olvidarTodo, recordar } from './recuerdo.ts';
 
@@ -44,7 +45,7 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     }
   }
 
-  /** Aplica cambios de nombre, orden o fijado. */
+  /** Aplica cambios de nombre, orden, fijado o periodo. */
   function cambiar(cambiadas: Importacion[]) {
     const nuevas = new Map(cambiadas.map((i) => [i.id, i]));
     poner(actual.current.map((i) => nuevas.get(i.id) ?? i));
@@ -68,13 +69,21 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
       nombre: previa?.nombre ?? nombre,
       orden: previa?.orden ?? primerOrden(actual.current),
       fijada: previa?.fijada ?? false,
-      fecha: Date.now(),
+      fecha: previa?.fecha ?? Date.now(),
+      periodo: previa?.periodo,
       manejador: manejador ?? previa?.manejador ?? null,
       archivos,
     };
     poner(previa ? actual.current.map((i) => (i.id === nueva.id ? nueva : i)) : [nueva, ...actual.current]);
     if (recordable(nueva)) void guardar(() => recordar(nueva));
     return { id: nueva.id, otroContenido: !!previa?.archivos && huella(previa.archivos) !== suya };
+  }
+
+  /** Fechas del primer y el último mensaje: solo se conocen después de leer el chat. */
+  function anotarPeriodo(id: string, { primera, ultima }: FichaChat) {
+    const i = actual.current.find((una) => una.id === id);
+    if (!i || primera === null || ultima === null) return;
+    if (i.periodo?.[0] !== primera || i.periodo[1] !== ultima) cambiar([{ ...i, periodo: [primera, ultima] }]);
   }
 
   function quitar(id: string) {
@@ -106,5 +115,5 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     }
   }
 
-  return { lista, recuerda, cambiar, registrar, quitar, activar, desactivar };
+  return { lista, recuerda, cambiar, registrar, anotarPeriodo, quitar, activar, desactivar };
 }

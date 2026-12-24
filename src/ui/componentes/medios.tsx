@@ -35,7 +35,8 @@ export function useArchivo(ruta: string | null, espera = 0): Archivo | 'error' |
     return () => {
       clearTimeout(temporizador);
       control.abort();
-      if (url) URL.revokeObjectURL(url);
+      // Un vídeo recién retirado aún puede estar pidiéndola.
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   }, [ruta, espera]);
   // Al cambiar de ruta, lo leído sigue siendo de la anterior hasta el siguiente dibujo.

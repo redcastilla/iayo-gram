@@ -11,8 +11,10 @@ export interface Recordada {
   /** Posición en la lista: primero las más bajas. */
   orden: number;
   fijada: boolean;
-  /** Última vez que se abrió, en milisegundos. */
+  /** Cuándo se importó, en milisegundos. */
   fecha: number;
+  /** Primer y último mensaje, si es de un solo chat, como en `FichaChat`. Falta en las guardadas antes de añadirlo. */
+  periodo?: [primera: number, ultima: number] | undefined;
   /** Acceso a la carpeta o al ZIP. No contiene los archivos, y leerlos exige permiso. */
   manejador: FileSystemHandle;
 }
@@ -21,12 +23,13 @@ const BASE = 'iayo-gram';
 const ALMACEN = 'importaciones';
 
 /** Copia campo a campo, para que nunca se guarde algo añadido después por descuido. */
-const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, manejador }: Recordada): Recordada => ({
+const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, manejador }: Recordada): Recordada => ({
   id,
   nombre,
   orden,
   fijada,
   fecha,
+  periodo,
   manejador,
 });
 

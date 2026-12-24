@@ -6,8 +6,8 @@ export const test = base.extend<{ app: Page }>({
   app: async ({ page, context }, usar) => {
     const problemas: string[] = [];
     context.on('request', (r) => {
-      // `edge:` es el panel de descargas del propio navegador.
-      if (!/^(file|blob|data|edge):/.test(r.url())) problemas.push(`red: ${r.url()}`);
+      // `edge:` y `chrome:` son el panel de descargas del propio navegador.
+      if (!/^(file|blob|data|edge|chrome):/.test(r.url())) problemas.push(`red: ${r.url()}`);
     });
     page.on('pageerror', (e) => problemas.push(`error: ${e.message}`));
     page.on('console', (m) => {

@@ -1,4 +1,13 @@
 import { defineConfig } from '@playwright/test';
+import { existsSync } from 'node:fs';
+
+/** Chrome comparte motor con Edge: basta con repetir ahí los controles hechos a mano. */
+const CHROME = [
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/opt/google/chrome/chrome',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].some(existsSync);
 
 // Abre `dist/index.html` por `file://`, como lo hará quien lo descargue.
 export default defineConfig({
@@ -8,5 +17,9 @@ export default defineConfig({
   workers: 3,
   forbidOnly: true,
   reporter: 'list',
-  use: { channel: 'msedge', viewport: { width: 1280, height: 900 } },
+  use: { viewport: { width: 1280, height: 900 } },
+  projects: [
+    { name: 'edge', use: { channel: 'msedge' } },
+    ...(CHROME ? [{ name: 'chrome', testMatch: 'visor.spec.ts', use: { channel: 'chrome' } }] : []),
+  ],
 });

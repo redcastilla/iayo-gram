@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
-import { png, tgs } from '../sinteticos/medios.ts';
+import { png, tgs, videomensaje } from '../sinteticos/medios.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
 
 /**
@@ -14,6 +14,9 @@ const RUTA =
   ['C:/Program Files/Mozilla Firefox/firefox.exe', '/usr/bin/firefox', '/Applications/Firefox.app/Contents/MacOS/firefox'].find(
     existsSync,
   );
+
+// Dos Firefox arrancando a la vez, junto a los demás navegadores, pueden agotar el tiempo.
+test.describe.configure({ mode: 'serial' });
 
 type Objeto = Record<string, unknown>;
 
@@ -93,6 +96,25 @@ class Firefox {
     await this.orden('input.setFiles', { context: this.contexto, element: { sharedId }, files: [archivo] });
   }
 
+  /** Ratón y teclado de verdad: así cuentan como gesto de quien usa la página. */
+  async pulsar(selector: string): Promise<void> {
+    const centro = await this.evaluar(
+      `(() => { const e = document.querySelector('${selector}'); e.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2].map(Math.round).join() })()`,
+    );
+    const [x, y] = String(centro).split(',').map(Number);
+    const actions = [
+      { type: 'pointerMove', x, y },
+      { type: 'pointerDown', button: 0 },
+      { type: 'pointerUp', button: 0 },
+    ];
+    await this.orden('input.performActions', { context: this.contexto, actions: [{ type: 'pointer', id: 'raton', actions }] });
+  }
+
+  async tecla(value: string): Promise<void> {
+    const actions = [{ type: 'keyDown', value }, { type: 'keyUp', value }];
+    await this.orden('input.performActions', { context: this.contexto, actions: [{ type: 'key', id: 'teclado', actions }] });
+  }
+
   texto(prueba: string): Promise<unknown> {
     return this.evaluar(`document.querySelector('[data-prueba="${prueba}"]')?.textContent ?? null`);
   }
@@ -113,7 +135,7 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('chat.zip'), CHAT));
     await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
     await expect.poll(() => f.texto('categorias')).toContain('Ficha');
-    await f.evaluar(`document.querySelector('[data-prueba="categorias"] button:last-child').click()`);
+    await f.evaluar(`document.querySelector('.categorias-tira button:last-child').click()`);
     await expect.poll(() => f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.texto('mensajes')).toBe('5');
     expect(await f.texto('tabla-adjuntos')).toContain('Documentos21');
@@ -127,7 +149,7 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('html.zip'), CHAT_HTML));
     await expect.poll(() => f.texto('titulo')).toBe(ATAQUE);
     await expect.poll(() => f.texto('categorias')).toContain('Ficha');
-    await f.evaluar(`document.querySelector('[data-prueba="categorias"] button:last-child').click()`);
+    await f.evaluar(`document.querySelector('.categorias-tira button:last-child').click()`);
     await expect.poll(() => f.texto('tabla-adjuntos')).toContain('Documentos21');
     expect(await f.texto('mensajes')).toBe('5');
     expect(await f.texto('tabla-adjuntos')).toContain('Documentos21');
@@ -163,6 +185,50 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     expect(await f.evaluar(`indexedDB.databases().then((b) => b.length + localStorage.length + sessionStorage.length)`)).toBe(0);
     // Firefox pide datos propios al arrancar; solo cuentan las peticiones de la página.
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
+  } finally {
+    await f.cerrar();
+  }
+});
+
+test('Firefox: videomensaje con controles propios y categorías en una fila', async ({}, info) => {
+  test.skip(!RUTA, 'Firefox no está instalado');
+  const f = await Firefox.abrir(info.outputPath('perfil'));
+  const video = (dato: string) => f.evaluar(`document.querySelector('.circulo video')?.${dato}`);
+  try {
+    const datos = {
+      'result.json': aJson(chat([mensaje(1, { file: 'r.mp4', media_type: 'video_message' }), mensaje(2, { photo: 'a.png' })])),
+      'r.mp4': videomensaje(),
+      'a.png': png(1, 2, 3),
+    };
+    const zip = await crearZip(info.outputPath('v.zip'), datos);
+    for (const [width, height] of [[1280, 900], [500, 740]]) {
+      await f.ir(APP);
+      await f.orden('browsingContext.setViewport', { context: f.contexto, viewport: { width, height } });
+      await f.elegir('[data-prueba="archivo"]', zip);
+      await expect.poll(() => f.evaluar(`document.querySelectorAll('.tarjeta').length`)).toBe(2);
+      expect(await f.evaluar(`new Set([...document.querySelectorAll('.categorias-tira button')].map((b) => b.getBoundingClientRect().top)).size`)).toBe(1);
+      expect(
+        await f.evaluar(`(() => { const t = document.querySelector('.categorias-tira'); return (t.scrollWidth > t.clientWidth + 1 ? 2 : 0) === document.querySelectorAll('.flecha').length })()`),
+      ).toBe(true);
+
+      await f.pulsar('.tarjeta-vista');
+      await expect.poll(async () => Math.round(Number(await video('duration')))).toBe(4);
+      expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().top >= document.querySelector('.circulo').getBoundingClientRect().bottom`)).toBe(true);
+      expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().bottom <= innerHeight`)).toBe(true);
+      await f.tecla(' ');
+      await expect.poll(() => video('paused')).toBe(false);
+      await expect.poll(async () => Number(await video('currentTime'))).toBeGreaterThan(0.2);
+      await f.tecla(' ');
+      await expect.poll(() => video('paused')).toBe(true);
+      await f.pulsar('.circulo');
+      await expect.poll(() => video('paused')).toBe(false);
+      await f.pulsar('.mando-principal');
+      await expect.poll(() => video('paused')).toBe(true);
+      await f.pulsar('.mandos-progreso input');
+      await expect.poll(async () => Math.abs(Number(await video('currentTime')) - 2)).toBeLessThan(0.4);
+      await f.pulsar('.mandos-volumen button');
+      await expect.poll(() => video('muted')).toBe(true);
+    }
   } finally {
     await f.cerrar();
   }

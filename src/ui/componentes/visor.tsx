@@ -6,6 +6,7 @@ import { Icono } from '../iconos.tsx';
 import { nombreSeguro } from '../nombres.ts';
 import { Dialogo } from './dialogo.tsx';
 import { IconoDe, Pegatina, formatoDe, useArchivo, type Archivo } from './medios.tsx';
+import { Videomensaje } from './videomensaje.tsx';
 
 export function detalles(e: Tarjeta): string {
   return [
@@ -44,10 +45,12 @@ export function Visor({
       etiqueta={t.visor.titulo}
       clase="visor"
       prueba="visor"
+      enfocarVentana
       alCerrar={alCerrar}
       alPulsarTecla={(e) => {
-        // En un vídeo o un audio, las flechas avanzan la reproducción.
-        if (e.target instanceof HTMLMediaElement || e.ctrlKey || e.altKey || e.metaKey) return;
+        // En un vídeo, un audio o una barra deslizante, las flechas son suyas.
+        const propias = e.target instanceof HTMLMediaElement || (e.target instanceof HTMLInputElement && e.target.type === 'range');
+        if (propias || e.ctrlKey || e.altKey || e.metaKey) return;
         const destino = { ArrowLeft: indice - 1, ArrowRight: indice + 1, Home: 0, End: tarjetas.length - 1 }[e.key];
         if (destino === undefined) return;
         e.preventDefault();
@@ -131,11 +134,13 @@ function Contenido({ tarjeta, archivo }: { tarjeta: Tarjeta; archivo: Archivo | 
   if (formato === 'imagen') return <img src={archivo.url} alt={tarjeta.nombre} onError={alFallar} />;
   if (formato === 'audio') return <audio src={archivo.url} controls onError={alFallar} />;
   if (formato === 'tgs') return <Pegatina blob={archivo.blob} animada />;
+  if (tarjeta.clase === 'videomensaje') {
+    return <Videomensaje url={archivo.url} segundos={tarjeta.duracion} alFallar={alFallar} />;
+  }
   const enBucle = tarjeta.clase === 'gif' || tarjeta.clase === 'pegatina';
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return (
     <video
-      class={tarjeta.clase === 'videomensaje' ? 'redondo-video' : ''}
       src={archivo.url}
       controls
       playsInline

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { diaLocal, numero, t } from '../../i18n/indice.ts';
+import { diaLocal, numero, rangoDeDias, t } from '../../i18n/indice.ts';
 import type { EstadoRecuerdo } from '../estado-importaciones.ts';
 import { buscar } from '../galeria.ts';
 import { Icono, type NombreIcono } from '../iconos.tsx';
@@ -149,7 +149,7 @@ function Fila({
   const [renombrando, setRenombrando] = useState(false);
   const opciones = useRef<HTMLButtonElement>(null);
   const textos = t.importaciones;
-  const { id, nombre, fijada, fecha } = importacion;
+  const { id, nombre, fijada, fecha, periodo } = importacion;
 
   const terminar = (nuevo: string | null) => {
     const limpio = recortarNombre(nuevo ?? '');
@@ -205,7 +205,8 @@ function Fila({
               {fijada && <Icono nombre="fijar" />}
               {nombre}
             </span>
-            <span class="tenue">{textos.abierta.replace('{detalle}', diaLocal(fecha))}</span>
+            <span class="tenue">{textos.importada.replace('{detalle}', diaLocal(fecha))}</span>
+            {periodo && <span class="tenue">{textos.periodo.replace('{detalle}', rangoDeDias(...periodo))}</span>}
             {sinRecordar && <span class="sin-recordar">{textos.sinRecordar}</span>}
           </button>
           <button

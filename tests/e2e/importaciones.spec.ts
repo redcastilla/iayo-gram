@@ -166,12 +166,13 @@ test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo
   // Exactamente estos campos: nada de mensajes, participantes ni adjuntos.
   const { bases, registros, otros } = await guardado(app);
   expect({ bases, otros }).toEqual({ bases: ['iayo-gram'], otros: 0 });
-  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden']));
+  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden', 'periodo']));
   expect(registros.map((r) => `${r['nombre']}: ${r['manejador']}`).sort()).toEqual(['Monte sintético: monte.zip', 'Vacaciones: playa']);
 
   await app.reload();
   await expect(casilla(app)).toBeChecked();
   await expect(nombres(app)).toHaveText(['Vacaciones', 'Monte sintético']);
+  await expect(app.locator('.importacion').first()).toContainText(/Importada el \d+ \S+ \d{4}Mensajes: 1 sept 2026/);
   await permitir(app, playa);
   await abrirDe(app, 'Vacaciones');
   await expect(app.locator('.tarjeta')).toHaveCount(2);

@@ -6,6 +6,7 @@ export function Dialogo({
   etiqueta,
   clase,
   prueba,
+  enfocarVentana = false,
   alCerrar,
   alPulsarTecla,
   children,
@@ -13,6 +14,8 @@ export function Dialogo({
   etiqueta: string;
   clase: string;
   prueba: string;
+  /** El foco empieza en la ventana y no en su primer botón, para que una tecla no lo pulse sin querer. */
+  enfocarVentana?: boolean;
   alCerrar: () => void;
   alPulsarTecla?: (e: KeyboardEvent) => void;
   children: ComponentChildren;
@@ -22,6 +25,7 @@ export function Dialogo({
     const d = dialogo.current!;
     const antes = document.activeElement;
     d.showModal();
+    if (enfocarVentana) d.focus();
     return () => {
       d.close();
       if (antes instanceof HTMLElement && antes.isConnected) antes.focus();
@@ -31,6 +35,7 @@ export function Dialogo({
     <dialog
       ref={dialogo}
       class={clase}
+      tabIndex={enfocarVentana ? -1 : undefined}
       aria-label={etiqueta}
       data-prueba={prueba}
       onCancel={(e) => {
