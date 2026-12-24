@@ -1,0 +1,142 @@
+import type { CodigoError } from '../modelo/errores.ts';
+import type { ClaseAdjunto, CodigoAviso, EstadoArchivo, TipoChat } from '../modelo/tipos.ts';
+import type { Fase } from '../worker/servicio.ts';
+
+type Plural = { one: string; other: string };
+
+/** Textos en español. En la fase 8 el resto de idiomas tendrá que cumplir este mismo tipo. */
+export const es = {
+  subtitulo: 'Gestor de conversaciones exportadas de Telegram',
+  inicio: {
+    titulo: 'Abre tu exportación de Telegram',
+    texto: 'Un chat o la cuenta completa, exportados con Telegram Desktop en formato JSON.',
+    arrastra: 'Arrastra aquí la carpeta o el ZIP',
+    suelta: 'Suelta para abrir',
+    carpeta: 'Seleccionar carpeta',
+    archivo: 'Seleccionar ZIP o JSON',
+    ayuda: 'Elige la carpeta que contiene «result.json». Si abres solo ese archivo, verás el chat sin adjuntos.',
+  },
+  local: {
+    titulo: 'Todo se queda en tu equipo',
+    texto: 'La aplicación no envía ni recoge datos, y no se conecta a internet.',
+  },
+  fases: {
+    abriendo: 'Abriendo los archivos…',
+    descomprimiendo: 'Descomprimiendo la conversación…',
+    indexando: 'Buscando los chats…',
+    leyendo: 'Leyendo los mensajes…',
+  } satisfies Record<Fase, string>,
+  cancelar: 'Cancelar',
+  cerrarAviso: 'Cerrar',
+  abrirOtra: 'Abrir otra exportación',
+  volver: 'Todos los chats',
+  chats: { one: '{n} chat', other: '{n} chats' } as Plural,
+  mensajes: { one: '{n} mensaje', other: '{n} mensajes' } as Plural,
+  archivos: { one: '{n} archivo', other: '{n} archivos' } as Plural,
+  exportacion: 'Exportación abierta',
+  sinNombre: 'Cuenta eliminada',
+  abandonado: 'Abandonado',
+  tipos: {
+    saved_messages: 'Mensajes guardados',
+    replies: 'Respuestas',
+    verification_codes: 'Códigos de verificación',
+    personal_chat: 'Chat personal',
+    bot_chat: 'Bot',
+    private_group: 'Grupo privado',
+    private_supergroup: 'Supergrupo privado',
+    public_supergroup: 'Supergrupo público',
+    private_channel: 'Canal privado',
+    public_channel: 'Canal público',
+    desconocido: 'Otro tipo de chat',
+  } satisfies Record<TipoChat, string>,
+  ficha: {
+    mensajes: 'Mensajes',
+    participantes: 'Participantes',
+    adjuntos: 'Adjuntos',
+    fechas: 'Fechas',
+    servicio: { one: 'Incluye {n} de servicio', other: 'Incluye {n} de servicio' } as Plural,
+    sinFechas: 'Sin fechas',
+    sinAdjuntos: 'Este chat no tiene adjuntos.',
+    sinParticipantes: 'No hay mensajes con remitente.',
+    clase: 'Tipo',
+    total: 'Total',
+    disponibles: 'Disponibles',
+    faltan: 'Por qué faltan algunos',
+    avisos: 'Avisos',
+    masParticipantes: { one: 'Y {n} más', other: 'Y {n} más' } as Plural,
+  },
+  clases: {
+    foto: 'Fotos',
+    video: 'Vídeos',
+    videomensaje: 'Videomensajes',
+    voz: 'Notas de voz',
+    audio: 'Audio',
+    gif: 'GIF',
+    pegatina: 'Pegatinas',
+    documento: 'Documentos',
+    contacto: 'Contactos',
+  } satisfies Record<ClaseAdjunto, string>,
+  estados: {
+    disponible: 'Disponibles',
+    no_encontrado: 'No están entre los archivos abiertos',
+    no_incluido: 'Tipo de archivo no marcado al exportar',
+    demasiado_grande: 'Superan el tamaño máximo elegido al exportar',
+    no_disponible: 'Telegram no pudo descargarlos',
+    ruta_rechazada: 'Ruta no válida, rechazada por seguridad',
+  } satisfies Record<EstadoArchivo, string>,
+  avisos: {
+    tambien_html: {
+      one: 'La exportación trae JSON y HTML. Se usa el JSON, que es más completo.',
+      other: '{n} exportaciones traen JSON y HTML. Se usa el JSON, que es más completo.',
+    },
+    json_incompleto: {
+      one: 'El archivo está incompleto, quizá porque la exportación se interrumpió. Se muestra lo que se ha podido leer.',
+      other: '{n} archivos están incompletos. Se muestra lo que se ha podido leer.',
+    },
+    zip_rutas_rechazadas: {
+      one: 'Se ha descartado {n} archivo con una ruta no válida o repetida.',
+      other: 'Se han descartado {n} archivos con rutas no válidas o repetidas.',
+    },
+    mensajes_danados: {
+      one: '{n} mensaje está dañado y no se puede leer.',
+      other: '{n} mensajes están dañados y no se pueden leer.',
+    },
+    mensajes_no_admitidos: {
+      one: '{n} mensaje no se pudo exportar con tu versión de Telegram Desktop.',
+      other: '{n} mensajes no se pudieron exportar con tu versión de Telegram Desktop.',
+    },
+    rutas_rechazadas: {
+      one: '{n} adjunto apunta fuera de la carpeta y se ha rechazado.',
+      other: '{n} adjuntos apuntan fuera de la carpeta y se han rechazado.',
+    },
+    sin_zona_horaria: {
+      one: '{n} mensaje no indica su zona horaria.',
+      other: '{n} mensajes no indican su zona horaria.',
+    },
+    campos_desconocidos: {
+      one: 'Hay {n} dato que esta versión no conoce: {detalle}.',
+      other: 'Hay {n} datos que esta versión no conoce: {detalle}.',
+    },
+  } satisfies Record<CodigoAviso, Plural>,
+  errores: {
+    sin_archivos: 'No hay ningún archivo que abrir.',
+    sin_exportacion: 'No se ha encontrado «result.json». Abre la carpeta que creó Telegram Desktop o un ZIP de ella.',
+    solo_html: 'Esta exportación está en formato HTML, que aún no se admite. Repítela en Telegram Desktop con el formato JSON.',
+    carpeta_no_legible: 'El navegador no deja leer la carpeta arrastrada. Usa el botón «Seleccionar carpeta».',
+    zip_danado: 'El ZIP está dañado o no es un ZIP.',
+    zip_cifrado: 'El ZIP tiene contraseña. Descomprímelo y abre la carpeta.',
+    zip_no_admitido: 'Este ZIP está dividido o usa una compresión no admitida. Descomprímelo y abre la carpeta.',
+    varios_zip: 'Abre los ZIP de uno en uno.',
+    json_no_valido: 'El archivo JSON no es válido.',
+    json_sin_chats: 'El archivo JSON no contiene ningún chat. Puede que no sea una exportación de Telegram.',
+    chat_no_encontrado: 'No se ha encontrado ese chat.',
+    archivo_no_encontrado: 'No se ha encontrado ese archivo.',
+    lectura_fallida: 'No se ha podido leer un archivo. Comprueba que sigue en su sitio y vuelve a abrirlo.',
+    cancelado: 'Carga cancelada.',
+    desconocido: 'Ha ocurrido un error inesperado.',
+  } satisfies Record<CodigoError, string>,
+  pie: {
+    proyecto: 'Un proyecto de',
+    afiliacion: 'No está afiliado a Telegram.',
+  },
+};

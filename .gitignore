@@ -1,0 +1,19 @@
+# Datos personales y material de trabajo: nunca a Git
+/muestra*/
+/referencia/
+/CLAUDE.md
+/.claude/
+result.json
+messages*.html
+export_results.html
+
+# Generado
+/dist/
+/node_modules/
+/test-results/
+/playwright-report/
+/.cache/
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
