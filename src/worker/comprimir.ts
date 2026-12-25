@@ -73,6 +73,23 @@ export async function crearZip(
   }
 }
 
+/** ZIP al que se van añadiendo documentos hechos aquí. Sin salida, se queda en memoria. */
+export function crearZipDe(destinoFinal: WritableStream<Uint8Array> | undefined, senal?: AbortSignal) {
+  const salida = destinoFinal && porBloques(destinoFinal);
+  const enMemoria = salida ? null : new BlobWriter('application/zip');
+  const escritor = new ZipWriter(salida ?? enMemoria!, { useWebWorkers: false });
+  return {
+    async anadir(nombre: string, blob: Blob, comprimir: boolean): Promise<void> {
+      await escritor.add(nombre, blob.stream(), { level: comprimir ? 6 : 0, uncompressedSize: blob.size, ...(senal ? { signal: senal } : {}) });
+    },
+    async cerrar(): Promise<Blob | null> {
+      await escritor.close();
+      return enMemoria ? enMemoria.getData() : null;
+    },
+    abandonar: async (motivo: unknown): Promise<void> => void (await salida?.abort(motivo).catch(() => undefined)),
+  };
+}
+
 const BLOQUE = 4 * 1024 * 1024;
 
 /**

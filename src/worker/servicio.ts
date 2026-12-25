@@ -4,6 +4,9 @@ import { coleccionDeZip } from '../fuentes/zip.ts';
 import { detectarExportaciones, type Exportacion } from '../formatos/detectar.ts';
 import type { Interprete } from '../formatos/html/interprete.ts';
 import { paginasDeHtml, paginasPorCarpeta, resolverEnlace } from '../formatos/html/paginas.ts';
+import { exportarChat, type Documento, type Medios } from '../exportar/chat.ts';
+import { crearDibujar, prepararFoto } from '../exportar/lienzo.ts';
+import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
 import { indexarJson, leerLote, lectorDeBlob, type ChatIndexado, type LectorBytes } from '../formatos/json/escaner.ts';
 import { normalizarMensaje } from '../formatos/json/mensajes.ts';
 import { ErrorApp, comprobarCancelacion } from '../modelo/errores.ts';
@@ -22,12 +25,12 @@ import {
   type TipoChat,
 } from '../modelo/tipos.ts';
 import { AlmacenChat, type FuentePaginas } from './almacen.ts';
-import { crearZip, type EntradaZip, type ResultadoZip } from './comprimir.ts';
+import { crearZip, crearZipDe, type EntradaZip, type ResultadoZip } from './comprimir.ts';
 import { buscarRepetidos } from './repetidos.ts';
 
 export type Origen = { tipo: 'archivos'; archivos: ArchivoSuelto[] } | { tipo: 'zip'; zip: File };
 
-export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo';
+export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo' | 'exportando';
 export interface Progreso {
   fase: Fase;
   hechos: number;
@@ -253,8 +256,8 @@ export class Servicio {
     return salida;
   }
 
-  private async almacen(clave: string): Promise<AlmacenChat> {
-    if (this.abierto?.clave !== clave) await this.abrirChat(clave);
+  private async almacen(clave: string, opciones: Opciones = {}): Promise<AlmacenChat> {
+    if (this.abierto?.clave !== clave) await this.abrirChat(clave, opciones);
     return this.abierto!.almacen;
   }
 
@@ -292,10 +295,99 @@ export class Servicio {
     });
   }
 
+  private async tramosDe(clave: string, alcance: Alcance, opciones: Opciones = {}): Promise<[number, number][]> {
+    const almacen = await this.almacen(clave);
+    switch (alcance.tipo) {
+      case 'todo':
+        return almacen.total ? [[0, almacen.total]] : [];
+      case 'fechas':
+        return almacen.tramosDeDias(alcance.desde, alcance.hasta);
+      case 'marcadores':
+        return juntar(almacen.posicionesDe(alcance.ids));
+      case 'resultados':
+        return juntar(await this.buscar(clave, alcance.busqueda, alcance.persona, opciones));
+    }
+  }
+
+  /** Cuántos mensajes se exportarían. */
+  async contar(clave: string, alcance: Alcance, opciones: Opciones = {}): Promise<number> {
+    return (await this.tramosDe(clave, alcance, opciones)).reduce((n, [a, b]) => n + b - a, 0);
+  }
+
+  /** Fotos que hay entre los archivos, para calcular cuánto ocupará una exportación. */
+  fotos(): number {
+    return this.archivos().rutas().filter((r) => /(^|\/)photos\/[^/]+$/i.test(r) && !/_thumb\.\w+$/i.test(r)).length;
+  }
+
+  /**
+   * Escribe conversaciones en documentos. Un solo documento se entrega tal cual; varios, en un ZIP.
+   * @param medios Solo se cambia en los tests: fuera del navegador no se puede dibujar.
+   */
+  async exportar(
+    { chats, formatos, fotos }: PedidoExportacion,
+    salida: WritableStream<Uint8Array> | undefined,
+    { senal, alProgresar }: Opciones = {},
+    medios: Medios = { dibujar: crearDibujar(), foto: async (ruta) => prepararFoto(await this.archivo(ruta)).catch(() => null) },
+  ): Promise<ResultadoExportacion> {
+    const total = chats.reduce((n, { chat }) => n + (chat.mensajes ?? 0), 0);
+    let fallidas = 0;
+    let previos = 0;
+    let primero: (Documento & { carpeta: string | null }) | null = null;
+    let zip: ReturnType<typeof crearZipDe> | null = null;
+    const meter = (d: NonNullable<typeof primero>) => {
+      zip ??= crearZipDe(salida, senal);
+      // El PDF ya va comprimido.
+      return zip.anadir(`${d.carpeta ? `${d.carpeta}/` : ''}${d.nombre}.${d.extension}`, d.blob, d.extension !== 'pdf');
+    };
+    try {
+      for (const pedido of chats) {
+        const { clave } = pedido.chat;
+        const almacen = await this.almacen(clave, senal ? { senal } : {});
+        const tramos = await this.tramosDe(clave, pedido.alcance, { senal });
+        const suyos = tramos.reduce((n, [a, b]) => n + b - a, 0);
+        const { fallidas: n } = await exportarChat(almacen, pedido, tramos, {
+          formatos,
+          fotos,
+          medios: { ...medios, foto: (ruta) => medios.foto(ruta).catch(() => null) },
+          senal,
+          alAvanzar: (hechos) => alProgresar?.({ fase: 'exportando', hechos: previos + hechos, total: chats.length === 1 ? suyos : Math.max(total, previos + hechos) }),
+          alEntregar: async (d) => {
+            const documento = { ...d, carpeta: pedido.carpeta };
+            // Hasta que no llega el segundo, no se sabe si hace falta un ZIP.
+            if (!zip && !primero && !salida) return void (primero = documento);
+            if (primero) await meter(primero);
+            primero = null;
+            await meter(documento);
+          },
+        });
+        fallidas += n;
+        previos += suyos;
+      }
+      const unico = primero as Documento | null;
+      if (unico) return { archivo: unico.blob, extension: `.${unico.extension}`, fallidas };
+      return { archivo: await (zip ?? crearZipDe(salida, senal)).cerrar(), extension: '.zip', fallidas };
+    } catch (error) {
+      await (zip as ReturnType<typeof crearZipDe> | null)?.abandonar(error);
+      if (!zip) await salida?.abort(error).catch(() => undefined);
+      throw senal?.aborted ? new ErrorApp('cancelado', error) : error;
+    }
+  }
+
   private archivos(): Coleccion {
     if (!this.coleccion) throw new ErrorApp('archivo_no_encontrado');
     return this.coleccion;
   }
+}
+
+/** Posiciones seguidas, como tramos `[desde, hasta)`. */
+function juntar(posiciones: number[]): [number, number][] {
+  const salida: [number, number][] = [];
+  for (const p of posiciones) {
+    const ultimo = salida.at(-1);
+    if (ultimo?.[1] === p) ultimo[1]++;
+    else salida.push([p, p + 1]);
+  }
+  return salida;
 }
 
 function resumir(clave: string, chat: ChatIndexado): ResumenChat {

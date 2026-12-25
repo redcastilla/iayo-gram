@@ -49,6 +49,12 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
       return servicio.galeria(p.datos.clave, opciones);
     case 'repetidos':
       return servicio.repetidos(p.datos.rutas, opciones);
+    case 'contar':
+      return servicio.contar(p.datos.clave, p.datos.alcance, opciones);
+    case 'fotos':
+      return Promise.resolve(servicio.fotos());
+    case 'exportar':
+      return servicio.exportar(p.datos.pedido, p.datos.salida, opciones);
     case 'zip':
       return servicio.zip(p.datos.entradas, p.datos.salida, opciones);
   }

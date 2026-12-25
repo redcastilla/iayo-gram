@@ -1,5 +1,6 @@
 import type { CodigoError } from '../modelo/errores.ts';
-import type { ClaseAdjunto, CodigoAviso, EstadoArchivo, TipoChat } from '../modelo/tipos.ts';
+import type { Alcance, Formato } from '../exportar/tipos.ts';
+import type { ClaseAdjunto, CodigoAviso, EstadoArchivo, Mensaje, TipoChat } from '../modelo/tipos.ts';
 import type { OrdenGaleria, VistaGaleria } from '../ui/galeria.ts';
 import type { Grupo, Orden } from '../ui/selector.ts';
 import type { Fase } from '../worker/servicio.ts';
@@ -80,6 +81,7 @@ export const es = {
     buscando: 'Buscando en los mensajes…',
     repetidos: 'Buscando archivos repetidos…',
     comprimiendo: 'Preparando el ZIP…',
+    exportando: 'Escribiendo los mensajes…',
   } satisfies Record<Fase, string>,
   cancelar: 'Cancelar',
   cerrarAviso: 'Cerrar',
@@ -293,6 +295,72 @@ export const es = {
       giveaway_results: 'Terminó un sorteo',
       boost_apply: '{quien} impulsó el grupo',
     },
+  },
+  /** Documentos con la conversación. */
+  documento: {
+    boton: 'Exportar chat',
+    titulo: 'Exportar «{detalle}»',
+    que: 'Qué',
+    alcances: {
+      todo: 'Conversación completa',
+      resultados: 'Resultados de la búsqueda',
+      marcadores: 'Marcadores',
+      fechas: 'Un intervalo de fechas',
+    } satisfies Record<Alcance['tipo'], string>,
+    sinBusqueda: 'Busca antes en el chat para exportar solo lo encontrado.',
+    sinMarcadores: 'Marca antes algún mensaje con la estrella.',
+    sinFechas: 'Los mensajes de este chat no tienen fecha.',
+    desde: 'Desde',
+    hasta: 'Hasta',
+    alReves: 'La fecha «Desde» es posterior a «Hasta».',
+    contando: 'Contando…',
+    formato: 'Formato',
+    formatos: { html: 'HTML', pdf: 'PDF', txt: 'TXT', csv: 'CSV' } satisfies Record<Formato, string>,
+    ayudaFormatos: {
+      html: 'Se abre en cualquier navegador, sin conexión',
+      pdf: 'Para imprimir o archivar',
+      txt: 'Solo texto',
+      csv: 'Una fila por mensaje, para Excel',
+    } satisfies Record<Formato, string>,
+    fotos: 'Incluir las fotos en HTML y PDF',
+    partes: 'Las conversaciones largas se dividen en partes en HTML y PDF.',
+    exportar: 'Exportar',
+    conversaciones: 'Exportar conversaciones',
+    todosLosChats: 'Se exporta cada chat completo. Si hay varios, cada uno va en su carpeta.',
+    guardado: 'Exportación guardada.',
+    fallidas: {
+      one: 'Exportación guardada, pero no se ha podido incluir {n} foto. El documento indica cuál.',
+      other: 'Exportación guardada, pero no se han podido incluir {n} fotos. El documento indica cuáles.',
+    } as Plural,
+    cancelado: 'Exportación cancelada. No se ha guardado nada.',
+    grande: 'Con las fotos, el ZIP puede ocupar hasta {detalle}. Elige dónde guardarlo.',
+    memoria: 'Con las fotos, el ZIP puede ocupar hasta {detalle} y este navegador tiene que prepararlo entero antes de guardarlo, así que podría fallar. Es más seguro exportar sin fotos o por intervalos de fechas, o usar Edge o Chrome.',
+    /** Dentro de los documentos. */
+    resultados: 'Resultados de la búsqueda',
+    resultadosDe: 'Resultados de «{detalle}»',
+    dePersona: 'mensajes de {detalle}',
+    fechas: 'Del {a} al {b}',
+    unDia: 'Mensajes del {detalle}',
+    periodo: 'Fechas: {detalle}',
+    creado: 'Exportado el {detalle} con ',
+    horas: 'Las horas son las de la exportación de Telegram.',
+    parte: 'Parte {n}',
+    partePosiciones: 'Parte {n}: mensajes {a} a {b}',
+    anterior: 'Parte anterior',
+    siguiente: 'Parte siguiente',
+    pagina: 'Página {a} de {b}',
+    archivoParte: '{detalle} - parte {n}',
+    enRespuesta: 'En respuesta a {detalle}',
+    oculto: 'Oculto',
+    textoOculto: 'Texto oculto',
+    fotoOculta: 'Foto oculta',
+    noIncluido: 'no se incluye: está en la papelera',
+    fotoIlegible: 'no se ha podido leer la foto',
+    columnas: [
+      'Identificador', 'Fecha', 'Hora', 'Zona horaria', 'Tipo', 'Autor', 'Identificador del autor', 'Texto', 'Responde a',
+      'Reenviado de', 'Editado', 'Adjuntos', 'Otro contenido', 'Reacciones',
+    ],
+    clases: { mensaje: 'Mensaje', servicio: 'Servicio', no_admitido: 'No admitido' } satisfies Record<Mensaje['clase'], string>,
   },
   papelera: {
     explicacion: 'Estos archivos siguen en tu exportación. La papelera solo los oculta en la galería y en las descargas. Al cerrar o recargar la página, vuelven a aparecer.',

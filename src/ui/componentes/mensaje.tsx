@@ -1,12 +1,12 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { diaHora, duracion, hora, numero, plural, t, tamano } from '../../i18n/indice.ts';
-import { enlaceDe, enlaceSeguro } from '../../modelo/enlaces.ts';
+import { destinoOculto, enlaceDe, enlaceSeguro } from '../../modelo/enlaces.ts';
 import { localDe } from '../../modelo/mensajes.ts';
 import { tramosDe } from '../../modelo/texto.ts';
 import type { Adjunto, Elemento, Fragmento, Mensaje, Situado } from '../../modelo/tipos.ts';
 import { Icono, conAyuda } from '../iconos.tsx';
-import { colorDe, extractoDe, fraseDeServicio, iniciales, nombrePersona } from '../lector.ts';
+import { colorDe, extractoDe, fraseDeServicio, iniciales, lineasExtra, nombrePersona } from '../lector.ts';
 import { IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 
 /** Texto con lo buscado marcado. */
@@ -22,11 +22,6 @@ export function Resaltado({ texto, palabras }: { texto: string; palabras: string
   partes.push(texto.slice(fin));
   return <>{partes}</>;
 }
-
-const servidorDe = (enlace: string): string => {
-  const { protocol, host, pathname } = new URL(enlace);
-  return protocol === 'mailto:' ? pathname : host.replace(/^www\./, '');
-};
 
 function Enlace({ href, children, oculto }: { href: string; children: ComponentChildren; oculto?: string | null }) {
   return (
@@ -57,11 +52,8 @@ function Trozo({ f, palabras }: { f: Fragmento; palabras: string[] }) {
     case 'text_link': {
       const href = enlaceDe(f);
       if (href === null) return texto;
-      // «banco.es» puede llevar a otro sitio: se dice a cuál.
-      const aparente = f.tipo === 'text_link' && /^\S+\.\S+$/.test(f.texto.trim()) ? enlaceSeguro(f.texto) : null;
-      const destino = servidorDe(href);
       return (
-        <Enlace href={href} oculto={aparente && servidorDe(aparente) !== destino ? destino : null}>
+        <Enlace href={href} oculto={destinoOculto(f)}>
           {texto}
         </Enlace>
       );
@@ -258,20 +250,10 @@ function Encuesta({ e, palabras }: { e: NonNullable<Mensaje['encuesta']>; palabr
   );
 }
 
-const objeto = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
-const texto = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
-
-/** Sorteos, facturas y juegos: lo que se entiende sin conocer todos sus campos. */
 function Extra({ extra }: { extra: Record<string, unknown> }) {
-  const factura = objeto(extra['invoice_information']);
-  const lineas: [titulo: string, detalle: string][] = [];
-  if (factura) lineas.push([t.chat.factura, [factura['title'], factura['description'], factura['amount'], factura['currency']].map(texto).filter(Boolean).join(' · ')]);
-  if (extra['game_title'] !== undefined) lineas.push([t.chat.juego, [extra['game_title'], extra['game_description']].map(texto).filter(Boolean).join(' · ')]);
-  if (extra['giveaway_information'] !== undefined || extra['giveaway_results'] !== undefined || extra['giveaway'] !== undefined) lineas.push([t.chat.sorteo, texto(extra['giveaway'])]);
-  if (texto(extra['media'])) lineas.push(['', texto(extra['media'])]);
   return (
     <>
-      {lineas.map(([titulo, detalle]) => (
+      {lineasExtra(extra).map(([titulo, detalle]) => (
         <div class="especial" key={titulo}>
           {titulo && <p class="tenue">{titulo}</p>}
           {detalle && <p class="texto">{detalle}</p>}

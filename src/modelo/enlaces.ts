@@ -18,3 +18,17 @@ export function enlaceDe(f: Fragmento): string | null {
   if (f.tipo === 'link') return enlaceSeguro(f.texto);
   return f.tipo === 'text_link' && f.enlace ? enlaceSeguro(f.enlace) : null;
 }
+
+export const servidorDe = (enlace: string): string => {
+  const { protocol, host, pathname } = new URL(enlace);
+  return protocol === 'mailto:' ? pathname : host.replace(/^www\./, '');
+};
+
+/** «banco.es» puede llevar a otro sitio: a cuál, si el texto aparenta otra dirección. */
+export function destinoOculto(f: Fragmento): string | null {
+  const href = enlaceDe(f);
+  if (href === null || f.tipo !== 'text_link' || !/^\S+\.\S+$/.test(f.texto.trim())) return null;
+  const aparente = enlaceSeguro(f.texto);
+  const destino = servidorDe(href);
+  return aparente && servidorDe(aparente) !== destino ? destino : null;
+}

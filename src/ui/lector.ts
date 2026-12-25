@@ -56,6 +56,21 @@ export function sigueA(m: Mensaje, anterior: Mensaje | undefined): boolean {
 
 const cadena = (v: unknown): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
 
+/** Sorteos, facturas y juegos: lo que se entiende sin conocer todos sus campos. */
+export function lineasExtra(extra: Record<string, unknown>): [titulo: string, detalle: string][] {
+  const unir = (...valores: unknown[]) => valores.map(cadena).filter(Boolean).join(' · ');
+  const lineas: [string, string][] = [];
+  const factura = extra['invoice_information'];
+  if (typeof factura === 'object' && factura !== null) {
+    const f = factura as Record<string, unknown>;
+    lineas.push([t.chat.factura, unir(f['title'], f['description'], f['amount'], f['currency'])]);
+  }
+  if (extra['game_title'] !== undefined) lineas.push([t.chat.juego, unir(extra['game_title'], extra['game_description'])]);
+  if (extra['giveaway_information'] !== undefined || extra['giveaway_results'] !== undefined || extra['giveaway'] !== undefined) lineas.push([t.chat.sorteo, cadena(extra['giveaway'])]);
+  if (cadena(extra['media'])) lineas.push(['', cadena(extra['media'])]);
+  return lineas;
+}
+
 /** Frase de un mensaje de servicio. En HTML ya viene escrita, en inglés. */
 export function fraseDeServicio(m: Mensaje): string {
   if (!m.servicio) return '';

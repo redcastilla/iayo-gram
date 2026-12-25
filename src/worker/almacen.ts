@@ -183,7 +183,12 @@ export class AlmacenChat {
 
   /** Mensajes con esos identificadores, en el orden del chat. Los que no estén se omiten. */
   porId(ids: number[]): Promise<Situado[]> {
-    return this.en(ids.map((id) => this.posiciones.get(id)).filter((p) => p !== undefined));
+    return this.en(this.posicionesDe(ids));
+  }
+
+  posicionesDe(ids: number[]): number[] {
+    const suyas = ids.map((id) => this.posiciones.get(id)).filter((p) => p !== undefined);
+    return [...new Set(suyas)].sort((a, b) => a - b);
   }
 
   async en(posiciones: number[]): Promise<Situado[]> {
@@ -198,6 +203,22 @@ export class AlmacenChat {
   /** Primer mensaje de ese día o, si no hubo ninguno, del siguiente con mensajes. */
   posicionDeDia(dia: number): number | null {
     return (this.dias.find((d) => d.dia >= dia) ?? this.dias.at(-1))?.posicion ?? null;
+  }
+
+  /**
+   * Tramos `[desde, hasta)` con los mensajes de esos días, los dos incluidos. Un mensaje sin fecha va con el
+   * día del anterior.
+   */
+  tramosDeDias(desde: number, hasta: number): [number, number][] {
+    const salida: [number, number][] = [];
+    this.dias.forEach(({ dia, posicion }, i) => {
+      if (dia < desde || dia > hasta) return;
+      const fin = this.dias[i + 1]?.posicion ?? this.total;
+      const ultimo = salida.at(-1);
+      if (ultimo?.[1] === posicion) ultimo[1] = fin;
+      else salida.push([posicion, fin]);
+    });
+    return salida;
   }
 
   /** Posiciones de los mensajes que tienen todas las palabras y, si se indica, son de esa persona. */

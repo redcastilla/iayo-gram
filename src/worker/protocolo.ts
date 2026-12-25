@@ -1,4 +1,5 @@
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
+import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
 import type { CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, Galeria, HallazgosChat, Mensaje, ResultadoAbrir, Situado } from '../modelo/tipos.ts';
 import type { EntradaZip, ResultadoZip } from './comprimir.ts';
@@ -20,6 +21,9 @@ export interface Operaciones {
   galeria: { datos: { clave: string }; resultado: Galeria };
   repetidos: { datos: { rutas: string[] }; resultado: string[][] };
   zip: { datos: { entradas: EntradaZip[]; salida?: WritableStream<Uint8Array> }; resultado: ResultadoZip };
+  contar: { datos: { clave: string; alcance: Alcance }; resultado: number };
+  fotos: { datos: Record<never, never>; resultado: number };
+  exportar: { datos: { pedido: PedidoExportacion; salida?: WritableStream<Uint8Array> }; resultado: ResultadoExportacion };
 }
 export type Operacion = keyof Operaciones;
 
