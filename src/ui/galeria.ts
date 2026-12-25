@@ -99,6 +99,12 @@ export function anotarRepetidos(sesion: SesionGaleria, repetidos: string[][]): S
   return { ...sesion, seleccion, papelera, repetidos };
 }
 
+/** Todas las rutas que están en la papelera, con sus copias idénticas. */
+export function ocultasDe({ papelera, repetidos }: SesionGaleria): string[] {
+  const copias = (repetidos ?? []).filter((grupo) => grupo.some((ruta) => papelera.has(ruta)));
+  return [...new Set([...papelera.keys(), ...copias.flat()])];
+}
+
 export function tarjetasDe({ elementos }: Galeria, repetidos: string[][] | null): Tarjeta[] {
   const grupoDe = new Map<string, string[]>();
   for (const grupo of repetidos ?? []) for (const ruta of grupo) grupoDe.set(ruta, grupo);

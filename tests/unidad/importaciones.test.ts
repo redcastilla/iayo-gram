@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultadoAbrir } from '../../src/modelo/tipos.ts';
 import { SESION_INICIAL, type SesionGaleria } from '../../src/ui/galeria.ts';
-import { prepararExportacion } from '../../src/ui/exportar.ts';
+import { prepararAdjuntos } from '../../src/ui/exportar.ts';
 import { huella, mover, nombreInicial, ordenadas, primerOrden, tipoDe, type Importacion } from '../../src/ui/importaciones.ts';
 import type { Pedir } from '../../src/worker/cliente.ts';
 import { Servicio } from '../../src/worker/servicio.ts';
@@ -72,7 +72,7 @@ describe('exportar sin entrar', () => {
       suelto('E/result.json', aJson(chat([foto(1, 'photos/a.jpg'), foto(2, 'photos/b.jpg'), foto(3, 'photos/c.jpg')]))),
       suelto('E/photos/a.jpg', 'igual'), suelto('E/photos/b.jpg', 'igual'), suelto('E/photos/c.jpg', 'otra'),
     ];
-    const preparar = (sesion?: SesionGaleria) => prepararExportacion(directo(), { tipo: 'archivos', archivos }, () => sesion, opciones());
+    const preparar = (sesion?: SesionGaleria) => prepararAdjuntos(directo(), { tipo: 'archivos', archivos }, () => sesion, opciones());
     const todo = await preparar();
     expect(todo.entradas.map((e) => e.destino)).toEqual(['Fotos/a.jpg', 'Fotos/c.jpg']);
     expect(todo.bytes).toBe(9);
@@ -83,7 +83,7 @@ describe('exportar sin entrar', () => {
   it('con varios chats, da a cada uno su carpeta aunque se llamen igual', async () => {
     const datos = cuenta([chat([foto(1, 'photos/a.jpg')], { name: 'Mismo' }), chat([foto(1, 'photos/b.jpg')], { name: 'mismo' })]);
     const archivos = [suelto('E/result.json', aJson(datos)), suelto('E/photos/a.jpg', 'uno'), suelto('E/photos/b.jpg', 'dos')];
-    const { entradas } = await prepararExportacion(directo(), { tipo: 'archivos', archivos }, () => undefined, opciones());
+    const { entradas } = await prepararAdjuntos(directo(), { tipo: 'archivos', archivos }, () => undefined, opciones());
     expect(entradas.map((e) => e.destino)).toEqual(['Mismo/Fotos/a.jpg', 'mismo (2)/Fotos/b.jpg']);
   });
 });

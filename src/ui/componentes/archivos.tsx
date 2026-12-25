@@ -5,12 +5,14 @@ import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
 import type { Aviso, Elemento, EnlaceChat, Faltante, FichaChat, Galeria, ResumenChat } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
 import { descargar } from '../descargas.ts';
+import { pesoDe } from '../exportar.ts';
 import {
   CATEGORIAS,
   aPapelera,
   anotarRepetidos,
   buscar,
   categoriaDe,
+  ocultasDe,
   ordenar,
   principales,
   restaurar,
@@ -24,10 +26,12 @@ import {
 import { Icono, conAyuda, type NombreIcono } from '../iconos.tsx';
 import type { SesionLector } from '../lector.ts';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
+import { nombreDeChat } from '../selector.ts';
 import { TodoEnLocal } from './carga.tsx';
 import { BarraCategorias } from './categorias.tsx';
 import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
+import { ExportarChat } from './exportar.tsx';
 import { Lector } from './lector.tsx';
 import { ICONOS, IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 import { Ventana } from './ventana.tsx';
@@ -73,6 +77,7 @@ export function Archivos({
   /** Cambia con cada salto al lector desde fuera de él. */
   const [salto, setSalto] = useState(0);
   const [nota, setNota] = useState<{ texto: string; deshacer?: string[] } | null>(null);
+  const [exportando, setExportando] = useState(false);
   const zona = useRef<HTMLElement>(null);
 
   useEffect(() => alCambiar(sesion), [sesion]);
@@ -145,12 +150,12 @@ export function Archivos({
     );
   }
 
-  const comprimir = (lista: Tarjeta[], contenido: string, porCarpetas: boolean) => {
+  const comprimir = (lista: Tarjeta[], nombre: string, porCarpetas: boolean) => {
     const destinos = rutasDeZip(lista, porCarpetas ? (e) => t.galeria.vistas[categoriaDe(e)] : null);
     pedirZip({
-      entradas: lista.map(({ ruta, fecha }, i) => ({ ruta, fecha, destino: destinos[i]! })),
+      contenido: { entradas: lista.map(({ ruta, fecha }, i) => ({ ruta, fecha, destino: destinos[i]! })) },
       bytes: sumar(lista),
-      contenido,
+      nombre,
     });
   };
 
@@ -194,7 +199,12 @@ export function Archivos({
     'ficha',
   ];
 
-  const descarga = esDeArchivos && (
+  const descarga = vista === 'chat' ? (
+    <button type="button" class="boton principal" data-prueba="exportar" disabled={!ficha.mensajes} onClick={() => setExportando(true)}>
+      <Icono nombre="descargar" />
+      {t.documento.boton}
+    </button>
+  ) : esDeArchivos && (
     <button
       type="button"
       class="boton principal"
@@ -434,7 +444,30 @@ export function Archivos({
             alCerrar={() => setAbierta(null)}
           />
         )}
-        {dialogo}
+        {exportando && (
+        <ExportarChat
+          chat={chat}
+          ficha={ficha}
+          lector={sesion.lector}
+          marcadores={marcados}
+          alFallar={(codigo) => {
+            setExportando(false);
+            alFallar(codigo);
+          }}
+          alCerrar={() => setExportando(false)}
+          alExportar={(eleccion, alcance, cantidad) => {
+            setExportando(false);
+            const titulo = nombreDeChat(chat);
+            const fotos = Math.min(cantidad, ficha.adjuntos.find((a) => a.clase === 'foto')?.disponibles ?? 0);
+            pedirZip({
+              contenido: { pedido: { ...eleccion, chats: [{ chat, titulo, carpeta: null, alcance, ocultas: ocultasDe(sesion) }] } },
+              bytes: pesoDe(eleccion, fotos),
+              nombre: titulo,
+            });
+          }}
+        />
+      )}
+      {dialogo}
         {nota && (
           <div class="nota" role="status" data-prueba="nota">
             <span>{nota.texto}</span>

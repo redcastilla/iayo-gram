@@ -1,6 +1,7 @@
 import { codigoDe } from '../modelo/errores.ts';
 import type { Pedir } from '../worker/cliente.ts';
-import type { EntradaZip, ResultadoZip } from '../worker/comprimir.ts';
+import type { PedidoExportacion } from '../exportar/tipos.ts';
+import type { EntradaZip } from '../worker/comprimir.ts';
 import type { Progreso } from '../worker/servicio.ts';
 
 /** A partir de aquí, el ZIP se escribe directamente en el disco si el navegador lo permite. */
@@ -45,23 +46,37 @@ export function descargar(blob: Blob, nombre: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Archivos tal cual, o conversaciones escritas en documentos. */
+export type Contenido = { entradas: EntradaZip[] } | { pedido: PedidoExportacion };
+
+/** Archivos que faltan en un ZIP, o cuántas fotos en los documentos. */
+export type Descargado = { fallidos: string[] } | { fallidas: number };
+
+/** @param destino Nombre sin extensión, que depende de si hace falta un ZIP, o dónde escribirlo. */
 export async function descargarZip(
   pedir: Pedir,
-  entradas: EntradaZip[],
+  contenido: Contenido,
   destino: string | FileSystemFileHandle,
   opciones: { senal: AbortSignal; alProgresar: (p: Progreso) => void },
-): Promise<ResultadoZip> {
+): Promise<Descargado> {
   if (typeof destino === 'string') {
-    const resultado = await pedir('zip', { entradas }, opciones);
-    descargar(resultado.zip!, destino);
+    if ('pedido' in contenido) {
+      const resultado = await pedir('exportar', contenido, opciones);
+      descargar(resultado.archivo!, destino + resultado.extension);
+      return resultado;
+    }
+    const resultado = await pedir('zip', contenido, opciones);
+    descargar(resultado.zip!, `${destino}.zip`);
     return resultado;
   }
   // El archivo definitivo solo aparece al terminar: si se cancela, el navegador descarta lo escrito.
   const archivo = await destino.createWritable();
   const { readable, writable } = new TransformStream<Uint8Array<ArrayBuffer>>();
   const escritura = readable.pipeTo(archivo);
+  const salida = writable as WritableStream<Uint8Array>;
+  const conSalida = { ...opciones, transferir: [writable] };
   const [resultado, escrito] = await Promise.allSettled([
-    pedir('zip', { entradas, salida: writable as WritableStream<Uint8Array> }, { ...opciones, transferir: [writable] }),
+    'pedido' in contenido ? pedir('exportar', { ...contenido, salida }, conSalida) : pedir('zip', { ...contenido, salida }, conSalida),
     escritura,
   ]);
   if (resultado.status === 'rejected' && codigoDe(resultado.reason) === 'cancelado') throw resultado.reason;

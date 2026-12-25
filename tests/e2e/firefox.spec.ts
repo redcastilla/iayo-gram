@@ -1,6 +1,8 @@
+import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js/lib/zip-core.js';
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ADJUNTOS_CONVERSACION, CONVERSACION } from '../sinteticos/conversacion.ts';
 import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
 import { png, tgs, videomensaje } from '../sinteticos/medios.ts';
@@ -243,6 +245,46 @@ test('Firefox: videomensaje con controles propios y categorías en una fila', as
       await f.pulsar('.mandos-volumen button');
       await expect.poll(() => video('muted')).toBe(true);
     }
+  } finally {
+    await f.cerrar();
+  }
+});
+
+test('Firefox: exporta el chat en los cuatro formatos', async ({}, info) => {
+  test.skip(!RUTA, 'Firefox no está instalado');
+  const f = await Firefox.abrir(info.outputPath('perfil'));
+  try {
+    const datos = {
+      'result.json': aJson(chat([mensaje(1, { text: 'Ñandú, 25 € 👩‍👩‍👧 Привет שלום', photo: 'photos/a.png' }), mensaje(2)], { name: 'En Firefox' })),
+      'photos/a.png': png(0, 77, 152),
+    };
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('v.zip'), datos));
+    await expect.poll(() => f.texto('categorias')).toContain('Leer chat');
+    await f.evaluar(`document.querySelector('.categorias-tira button:nth-child(2)').click()`);
+    // BiDi no guarda las descargas: se lee el archivo antes de que el navegador lo reciba.
+    await f.evaluar(`HTMLAnchorElement.prototype.click = function () { window.descarga = this.download }`);
+    await f.evaluar(`(() => { const crear = URL.createObjectURL; URL.createObjectURL = (b) => { window.creado = b; return crear.call(URL, b) } })()`);
+    await expect.poll(() => f.evaluar(`!!document.querySelector('[data-prueba="exportar"]')`)).toBe(true);
+    await f.pulsar('[data-prueba="exportar"]');
+    await expect.poll(() => f.texto('cantidad-fechas')).toBe('2 mensajes');
+    for (const formato of ['pdf', 'txt', 'csv']) await f.evaluar(`document.querySelector('[aria-labelledby="nombre-${formato}"]').click()`);
+    await f.evaluar(`document.querySelector('.exportar [type="submit"]').click()`);
+    await expect.poll(() => f.evaluar('window.descarga ?? ""')).toMatch(/^iayo-gram-en-firefox-.*\.zip$/);
+    const base64 = String(await f.evaluar(`new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.readAsDataURL(window.creado) })`));
+    const zip = new Map<string, Uint8Array>();
+    for (const e of await new ZipReader(new BlobReader(new Blob([Buffer.from(base64, 'base64')]))).getEntries()) {
+      if (!e.directory) zip.set(e.filename, await e.getData(new Uint8ArrayWriter(), { checkSignature: true }));
+    }
+    expect([...zip.keys()].sort()).toEqual(['csv', 'html', 'pdf', 'txt'].map((x) => `En Firefox.${x}`));
+    expect([...zip.get('En Firefox.csv')!.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(Buffer.from(zip.get('En Firefox.html')!).toString('utf8')).toContain(' src="data:image/jpeg;base64,');
+    const pdf = await getDocument({ data: new Uint8Array(zip.get('En Firefox.pdf')!), verbosity: 0 }).promise;
+    const texto = (await (await pdf.getPage(1)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('');
+    expect(texto).toContain('Ñandú, 25 € 👩‍👩‍👧');
+    expect(texto).toContain('שלום');
+    await pdf.loadingTask.destroy();
+    expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
   } finally {
     await f.cerrar();
   }

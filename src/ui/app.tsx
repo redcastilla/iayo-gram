@@ -5,18 +5,19 @@ import { elegirEnDisco, leerElegidos, puedeRecordar, releer, tienePermiso, type 
 import { plural, t } from '../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts';
-import { crearCliente, pedir } from '../worker/cliente.ts';
+import { crearCliente, pedir, type Pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
 import { Archivos } from './componentes/archivos.tsx';
 import { BusquedaGlobal, type EstadoBusquedaGlobal } from './componentes/busqueda-global.tsx';
 import { BarraProgreso, ZonaCarga } from './componentes/carga.tsx';
 import { Avisos, SelectorChats } from './componentes/chats.tsx';
-import { useDescargaZip } from './componentes/descarga.tsx';
+import { useDescargaZip, type PeticionZip } from './componentes/descarga.tsx';
 import { Dialogo } from './componentes/dialogo.tsx';
 import { PanelImportaciones } from './componentes/importaciones.tsx';
 import { Cabecera, Pie } from './componentes/marca.tsx';
 import { useImportaciones } from './estado-importaciones.ts';
-import { prepararExportacion } from './exportar.ts';
+import { ExportarImportacion, type Eleccion } from './componentes/exportar.tsx';
+import { prepararAdjuntos, prepararConversaciones } from './exportar.ts';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono, conAyuda } from './iconos.tsx';
 import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
@@ -40,6 +41,8 @@ export function App() {
   const [error, setError] = useState<CodigoError | null>(null);
   const [nota, setNota] = useState<string | null>(null);
   const [exportando, setExportando] = useState<{ progreso: Progreso; control: AbortController } | null>(null);
+  /** Importación cuyas conversaciones se van a exportar, mientras se eligen los formatos. */
+  const [eligiendo, setEligiendo] = useState<Importacion | null>(null);
   const importaciones = useImportaciones(setError);
   /** Selección y papelera de cada chat, de todas las importaciones de la lista. */
   const sesiones = useRef(new Map<string, SesionGaleria>());
@@ -176,8 +179,9 @@ export function App() {
 
   const { pedirZip, dialogo } = useDescargaZip(zips.current, (r) => ('error' in r ? setError(r.error) : setNota(r.texto)));
 
-  /** Descarga los adjuntos sin abrir la importación ni tocar la que se está viendo. */
-  async function exportar(i: Importacion) {
+  type Preparar = (pedir: Pedir, elegido: Elegido, opciones: { senal: AbortSignal; alProgresar: (p: Progreso) => void }) => Promise<Pick<PeticionZip, 'contenido' | 'bytes'>>;
+  /** Descarga algo de una importación sin abrirla ni tocar la que se está viendo. */
+  async function exportar(i: Importacion, preparar: Preparar) {
     const control = new AbortController();
     const { signal: senal } = control;
     const alProgresar = (progreso: Progreso) => setExportando({ progreso, control });
@@ -188,15 +192,10 @@ export function App() {
     try {
       const elegido = await leer(i, senal);
       anotarZips(elegido);
-      const peticion = await prepararExportacion(
-        cliente.pedir,
-        origenDe(elegido.archivos),
-        (chat) => sesiones.current.get(claveDe(i.id, chat)),
-        { senal, alProgresar },
-      );
-      if (!peticion.entradas.length) setNota(t.importaciones.sinAdjuntos.replace('{detalle}', () => i.nombre));
+      const peticion = await preparar(cliente.pedir, elegido, { senal, alProgresar });
+      if ('entradas' in peticion.contenido && !peticion.contenido.entradas.length) setNota(t.importaciones.sinAdjuntos.replace('{detalle}', () => i.nombre));
       // Desde aquí, la descarga se encarga de cerrar su Worker.
-      pedirZip({ ...peticion, contenido: i.nombre, cliente });
+      pedirZip({ ...peticion, nombre: i.nombre, cliente });
     } catch (e) {
       cliente.cerrar();
       if (senal.aborted) setNota(t.zip.cancelado);
@@ -205,6 +204,18 @@ export function App() {
       setExportando(null);
     }
   }
+
+  const sesionesDe = (i: Importacion) => (chat: string) => sesiones.current.get(claveDe(i.id, chat));
+  const exportarAdjuntos = (i: Importacion) =>
+    exportar(i, async (pedir, { archivos }, opciones) => {
+      const { entradas, bytes } = await prepararAdjuntos(pedir, origenDe(archivos), sesionesDe(i), opciones);
+      return { contenido: { entradas }, bytes };
+    });
+  const exportarChats = (i: Importacion, eleccion: Eleccion) =>
+    exportar(i, async (pedir, { archivos }, opciones) => {
+      const { pedido, bytes } = await prepararConversaciones(pedir, origenDe(archivos), sesionesDe(i), eleccion, opciones);
+      return { contenido: { pedido }, bytes };
+    });
 
   const alRecordar = async (activar: boolean) => {
     if (activar) {
@@ -256,7 +267,8 @@ export function App() {
           alRecordar={alRecordar}
           alAbrir={reabrir}
           alCambiar={importaciones.cambiar}
-          alExportar={exportar}
+          alExportar={exportarAdjuntos}
+          alExportarChats={setEligiendo}
           alReelegir={puedeRecordar() ? (i) => elegir(tipoDe(i), i.id) : null}
           alQuitar={quitar}
         />
@@ -325,9 +337,19 @@ export function App() {
           )}
         </main>
       </div>
+      {eligiendo && (
+        <ExportarImportacion
+          nombre={eligiendo.nombre}
+          alCerrar={() => setEligiendo(null)}
+          alExportar={(eleccion) => {
+            setEligiendo(null);
+            void exportarChats(eligiendo, eleccion);
+          }}
+        />
+      )}
       {exportando ? (
         <Dialogo
-          etiqueta={t.importaciones.exportando}
+          etiqueta={t.documento.exportar}
           clase="dialogo"
           prueba="exportando"
           alCerrar={() => exportando.control.abort()}

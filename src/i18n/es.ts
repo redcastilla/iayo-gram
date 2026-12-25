@@ -60,7 +60,6 @@ export const es = {
     quitar: 'Quitar de la lista',
     quitada: '«{detalle}» ya no está en la lista. Tu exportación no se ha tocado.',
     sinAdjuntos: '«{detalle}» no tiene adjuntos que exportar.',
-    exportando: 'Exportar adjuntos',
     recordar: 'Recordar mis importaciones en este navegador',
     queSeGuarda: 'Guarda el nombre de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje, cuál abriste la última, el acceso a su carpeta o ZIP y el identificador numérico de los mensajes que marques, con la posición de su chat, nunca su texto, su autor ni sus adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres, las fechas y esos identificadores.',
     noDisponible: 'Este navegador no permite recordar las importaciones. La lista se vacía al cerrar o recargar la página.',

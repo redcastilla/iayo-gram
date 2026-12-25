@@ -11,7 +11,10 @@ const MINIMO_PARA_BUSCAR = 6;
 interface Acciones {
   alAbrir: (i: Importacion) => void;
   alCambiar: (cambiadas: Importacion[]) => void;
+  /** Los adjuntos, en un ZIP. */
   alExportar: (i: Importacion) => void;
+  /** Las conversaciones, en documentos. */
+  alExportarChats: (i: Importacion) => void;
   /** Solo si el navegador da acceso duradero a lo elegido. */
   alReelegir: ((i: Importacion) => void) | null;
   alQuitar: (i: Importacion) => void;
@@ -135,6 +138,7 @@ function Fila({
   alAbrir,
   alCambiar,
   alExportar,
+  alExportarChats,
   alReelegir,
   alQuitar,
 }: Acciones & {
@@ -224,6 +228,7 @@ function Fila({
       {desplegada && !renombrando && (
         <ul class="importacion-acciones" data-prueba="opciones">
           {accion('lapiz', textos.renombrar, () => setRenombrando(true))}
+          {accion('conversacion', t.documento.conversaciones, () => alExportarChats(importacion), { cierra: true })}
           {accion('descargar', textos.exportar, () => alExportar(importacion), { cierra: true })}
           {accion('fijar', fijada ? textos.soltar : textos.fijar, () => alCambiar([{ ...importacion, fijada: !fijada }]), { mueve: true })}
           {accion('arriba', textos.subir, () => alCambiar(subir), { mueve: true, inactiva: !subir.length })}
