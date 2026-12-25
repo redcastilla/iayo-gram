@@ -236,13 +236,12 @@ input[type='checkbox'] { width: 1.3rem; height: 1.3rem; margin: 0; accent-color:
 .tarjeta > input { position: absolute; top: .6rem; left: .6rem; width: 1.5rem; height: 1.5rem; }
 .tarjeta-texto { padding: .6rem .85rem 0; }
 .tarjeta-texto .cortado { font-weight: 600; }
+.tarjeta .a-chat { flex: none; min-height: 2.5rem; margin: .5rem .6rem .1rem; padding: .3rem .5rem; white-space: nowrap; }
 .tarjeta-pie { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem .6rem .85rem; }
 .tarjeta-pie .tenue { flex: 1; min-width: 0; font-size: .85rem; line-height: 1.3; }
 .tarjeta-pie .redondo { border: 1px solid var(--borde); }
 .tarjeta-pie .a-descargar { border-color: var(--azul); background: var(--azul); color: #fff; }
 .tarjeta-pie .a-descargar:not(:disabled):hover { background: var(--azul-oscuro); color: #fff; }
-
-.tarjeta .a-chat { position: absolute; top: .4rem; right: .4rem; width: 2.1rem; height: 2.1rem; border: 1px solid var(--borde); background: var(--superficie); color: var(--azul); }
 
 /* Lector: la conversación y, a su derecha, la búsqueda y los marcadores. */
 .solo-lectores { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -390,7 +389,6 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 .visor header, .visor footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; }
 .visor header { flex-wrap: nowrap; }
 .visor header div { flex: 1; min-width: 0; }
-.visor header .al-chat { color: var(--azul); }
 .visor h2 { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .visor header .tenue { margin-top: .15rem; }
 .visor-escena { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: 0 .5rem; background: var(--fondo); }
@@ -470,6 +468,21 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
   .orden, .orden select { flex: 1; }
   .visor-escena { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; }
   .visor-contenido { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+}
+@media (max-width: 480px) {
+  /* Bajo el archivo, tres filas: la posición y la casilla, la papelera, y lo más usado. */
+  .visor footer .acciones { display: contents; }
+  .visor footer { justify-content: space-between; gap: .4rem; padding: .5rem .75rem; }
+  .visor footer .boton { flex: 1 1 auto; width: auto; min-height: 2.5rem; padding: .3rem .6rem; }
+}
+@media (max-width: 340px) {
+  .visor footer .boton { gap: .35rem; padding: .3rem .4rem; font-size: .92rem; }
+}
+@media (max-height: 500px) {
+  /* En un móvil apaisado, el alto es para el archivo. */
+  .visor header, .visor footer { padding: .35rem .75rem; }
+  .visor footer, .visor footer .acciones { gap: .4rem; }
+  .visor footer .boton, .visor footer .marcar { min-height: 2.25rem; padding: .2rem .6rem; font-size: .92rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

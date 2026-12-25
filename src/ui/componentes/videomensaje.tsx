@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { duracion, t } from '../../i18n/indice.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, conAyuda } from '../iconos.tsx';
 
 /** El volumen elegido vale para el siguiente videomensaje, hasta cerrar la página. */
 let ultimo = { volumen: 1, silencio: false };
@@ -86,7 +86,7 @@ export function Videomensaje({
         </button>
       </div>
       <div class="mandos" role="group" aria-label={t.visor.controles}>
-        <button type="button" class="redondo mando-principal" aria-label={accion} onClick={alternar}>
+        <button type="button" class="redondo mando-principal" {...conAyuda(accion)} onClick={alternar}>
           <Icono nombre={sonando ? 'pausa' : 'reproducir'} />
         </button>
         <div class="mandos-progreso">
@@ -114,7 +114,7 @@ export function Videomensaje({
           <button
             type="button"
             class="redondo"
-            aria-label={callado ? t.visor.activarSonido : t.visor.silenciar}
+            {...conAyuda(callado ? t.visor.activarSonido : t.visor.silenciar)}
             onClick={(e) => {
               sonar(callado ? { volumen: volumen || 1, silencio: false } : { volumen, silencio: true });
               if (e.detail) circulo.current!.focus();

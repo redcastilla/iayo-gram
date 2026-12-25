@@ -6,7 +6,7 @@ import { clavePersona, localDe } from '../../modelo/mensajes.ts';
 import { palabrasDe } from '../../modelo/texto.ts';
 import type { FichaChat, Mensaje, ResumenChat, Situado } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, conAyuda } from '../iconos.tsx';
 import { esPropio, extractoDe, mismoDia, nombrePersona, sigueA, type SesionLector } from '../lector.ts';
 import { Resaltado, VistaMensaje, type AccionesArchivo } from './mensaje.tsx';
 
@@ -263,13 +263,13 @@ export function Lector({
               }}
             />
           </label>
-          <button type="button" class="redondo" aria-label={t.chat.principio} title={t.chat.principio} disabled={!total} onClick={() => void saltar(0, true)}>
+          <button type="button" class="redondo" {...conAyuda(t.chat.principio)} disabled={!total} onClick={() => void saltar(0, true)}>
             <Icono nombre="arriba" />
           </button>
-          <button type="button" class="redondo" aria-label={t.chat.final} title={t.chat.final} disabled={!total} onClick={() => void saltar(total - 1, true)}>
+          <button type="button" class="redondo" {...conAyuda(t.chat.final)} disabled={!total} onClick={() => void saltar(total - 1, true)}>
             <Icono nombre="abajo" />
           </button>
-          <button type="button" class="redondo abre-lateral" aria-label={t.chat.panel} title={t.chat.panel} aria-expanded={desplegado} onClick={() => setDesplegado(!desplegado)}>
+          <button type="button" class="redondo abre-lateral" {...conAyuda(t.chat.panel)} aria-expanded={desplegado} onClick={() => setDesplegado(!desplegado)}>
             <Icono nombre={desplegado ? 'cerrar' : 'buscar'} />
           </button>
         </div>
@@ -469,7 +469,7 @@ function Marcadores({
       <ul class="hallazgos">
         {visibles.map((s) => (
           <Hallazgo key={s.posicion} s={s} palabras={[]} actual={actual} alIr={alIr}>
-            <button type="button" class="redondo estrella" aria-pressed="true" aria-label={t.chat.desmarcar} onClick={() => alMarcar(s.mensaje.id, false)}>
+            <button type="button" class="redondo estrella" aria-pressed="true" {...conAyuda(t.chat.desmarcar)} onClick={() => alMarcar(s.mensaje.id, false)}>
               <Icono nombre="estrella" />
             </button>
           </Hallazgo>

@@ -5,7 +5,7 @@ import { enlaceDe, enlaceSeguro } from '../../modelo/enlaces.ts';
 import { localDe } from '../../modelo/mensajes.ts';
 import { tramosDe } from '../../modelo/texto.ts';
 import type { Adjunto, Elemento, Fragmento, Mensaje, Situado } from '../../modelo/tipos.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, conAyuda } from '../iconos.tsx';
 import { colorDe, extractoDe, fraseDeServicio, iniciales, nombrePersona } from '../lector.ts';
 import { IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 
@@ -183,7 +183,7 @@ function Archivo({ a, m, posicion, palabras, alVer, alDescargar, oculto, alResta
           </span>
           <span class="tenue">{[a.tamano !== null && tamano(a.tamano), a.duracion !== null && duracion(a.duracion)].filter(Boolean).join(' · ')}</span>
         </span>
-        <button type="button" class="redondo" aria-label={t.galeria.descargar.replace('{detalle}', () => nombre)} onClick={() => alDescargar(elemento)}>
+        <button type="button" class="redondo" {...conAyuda(t.galeria.descargar.replace('{detalle}', () => nombre))} onClick={() => alDescargar(elemento)}>
           <Icono nombre="descargar" />
         </button>
         {formato === 'audio' && (
@@ -338,7 +338,7 @@ export function VistaMensaje({ m, posicion, total, seguido, propio, destacado, m
   const local = localDe(m);
   const comunes = { 'data-posicion': posicion, tabIndex: -1, 'aria-posinset': posicion + 1, 'aria-setsize': total };
   const estrella = (
-    <button type="button" class="redondo estrella" aria-pressed={marcado} aria-label={marcado ? t.chat.desmarcar : t.chat.marcar} onClick={() => alMarcar(m.id, !marcado)}>
+    <button type="button" class="redondo estrella" aria-pressed={marcado} {...conAyuda(marcado ? t.chat.desmarcar : t.chat.marcar)} onClick={() => alMarcar(m.id, !marcado)}>
       <Icono nombre="estrella" />
     </button>
   );

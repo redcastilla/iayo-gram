@@ -18,7 +18,7 @@ import { Cabecera, Pie } from './componentes/marca.tsx';
 import { useImportaciones } from './estado-importaciones.ts';
 import { prepararExportacion } from './exportar.ts';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
-import { Icono } from './iconos.tsx';
+import { Icono, conAyuda } from './iconos.tsx';
 import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
 import { nombreInicial, recordable, tipoDe, ultimaAbierta, type Importacion } from './importaciones.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
@@ -265,7 +265,7 @@ export function App() {
             <div class="error" role="alert" data-prueba="error">
               <Icono nombre="aviso" />
               <p>{t.errores[error]}</p>
-              <button type="button" aria-label={t.cerrarAviso} onClick={() => setError(null)}>
+              <button type="button" {...conAyuda(t.cerrarAviso)} onClick={() => setError(null)}>
                 <Icono nombre="cerrar" />
               </button>
             </div>
@@ -340,7 +340,7 @@ export function App() {
       {nota && (
         <div class="nota general" role="status" data-prueba="nota-general">
           <span>{nota}</span>
-          <button type="button" class="redondo" aria-label={t.cerrarAviso} onClick={() => setNota(null)}>
+          <button type="button" class="redondo" {...conAyuda(t.cerrarAviso)} onClick={() => setNota(null)}>
             <Icono nombre="cerrar" />
           </button>
         </div>

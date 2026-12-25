@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { diaLocal, numero, rangoDeDias, t } from '../../i18n/indice.ts';
 import type { EstadoRecuerdo } from '../estado-importaciones.ts';
 import { buscar } from '../galeria.ts';
-import { Icono, type NombreIcono } from '../iconos.tsx';
+import { Icono, conAyuda, type NombreIcono } from '../iconos.tsx';
 import { LARGO_NOMBRE, mover, ordenadas, recordable, recortarNombre, type Importacion } from '../importaciones.ts';
 
 /** Con menos, se ven todas de un vistazo. */
@@ -214,7 +214,7 @@ function Fila({
             type="button"
             class="redondo"
             aria-expanded={desplegada}
-            aria-label={textos.opciones.replace('{detalle}', () => nombre)}
+            {...conAyuda(textos.opciones.replace('{detalle}', () => nombre))}
             onClick={() => alDesplegar(!desplegada)}
           >
             <Icono nombre="puntos" />

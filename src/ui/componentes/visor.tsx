@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { diaDe, duracion, numero, plural, t, tamano } from '../../i18n/indice.ts';
 import { descargar } from '../descargas.ts';
 import type { Tarjeta } from '../galeria.ts';
-import { Icono } from '../iconos.tsx';
+import { Icono, conAyuda } from '../iconos.tsx';
 import { nombreSeguro } from '../nombres.ts';
 import { Dialogo } from './dialogo.tsx';
 import { IconoDe, Pegatina, formatoDe, useArchivo, type Archivo } from './medios.tsx';
@@ -64,10 +64,7 @@ export function Visor({
           <h2 data-prueba="visor-nombre">{tarjeta.nombre}</h2>
           <p class="tenue">{detalles(tarjeta)}</p>
         </div>
-        <button type="button" class="redondo al-chat" aria-label={t.chat.verEnChat} title={t.chat.verEnChat} onClick={alIrAlChat}>
-          <Icono nombre="conversacion" />
-        </button>
-        <button type="button" class="redondo" aria-label={t.visor.cerrar} onClick={alCerrar}>
+        <button type="button" class="redondo" {...conAyuda(t.visor.cerrar)} onClick={alCerrar}>
           <Icono nombre="cerrar" />
         </button>
       </header>
@@ -75,7 +72,7 @@ export function Visor({
         <button
           type="button"
           class="redondo"
-          aria-label={t.visor.anterior}
+          {...conAyuda(t.visor.anterior)}
           disabled={indice === 0}
           onClick={() => ir(indice - 1)}
         >
@@ -87,7 +84,7 @@ export function Visor({
         <button
           type="button"
           class="redondo"
-          aria-label={t.visor.siguiente}
+          {...conAyuda(t.visor.siguiente)}
           disabled={indice === tarjetas.length - 1}
           onClick={() => ir(indice + 1)}
         >
@@ -106,6 +103,10 @@ export function Visor({
           <button type="button" class="boton peligro" onClick={alQuitar}>
             <Icono nombre="papelera" />
             {t.visor.papelera}
+          </button>
+          <button type="button" class="boton" onClick={alIrAlChat}>
+            <Icono nombre="conversacion" />
+            {t.chat.verEnChat}
           </button>
           <button
             type="button"

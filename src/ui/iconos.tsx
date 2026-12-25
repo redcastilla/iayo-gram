@@ -39,6 +39,9 @@ const TRAZOS = {
 
 export type NombreIcono = keyof typeof TRAZOS;
 
+/** Para los botones que son solo icono: el mismo texto como etiqueta accesible y como ayuda al pasar el ratón. */
+export const conAyuda = (texto: string) => ({ 'aria-label': texto, title: texto });
+
 export function Icono({ nombre }: { nombre: NombreIcono }) {
   return (
     <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">

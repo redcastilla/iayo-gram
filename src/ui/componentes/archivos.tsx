@@ -21,7 +21,7 @@ import {
   type Tarjeta,
   type VistaGaleria,
 } from '../galeria.ts';
-import { Icono, type NombreIcono } from '../iconos.tsx';
+import { Icono, conAyuda, type NombreIcono } from '../iconos.tsx';
 import type { SesionLector } from '../lector.ts';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
 import { TodoEnLocal } from './carga.tsx';
@@ -321,7 +321,7 @@ export function Archivos({
                 key={`${vista}-${orden}-${busqueda}`}
                 total={visibles.length}
                 anchoMinimo={13}
-                alto={17.5}
+                alto={20.75}
                 etiqueta={t.galeria.vistas[vista]}
                 prueba="tarjetas"
                 clave={(i) => visibles[i]!.ruta}
@@ -451,7 +451,7 @@ export function Archivos({
                 {t.papelera.deshacer}
               </button>
             )}
-            <button type="button" class="redondo" aria-label={t.cerrarAviso} onClick={() => setNota(null)}>
+            <button type="button" class="redondo" {...conAyuda(t.cerrarAviso)} onClick={() => setNota(null)}>
               <Icono nombre="cerrar" />
             </button>
           </div>
@@ -531,27 +531,28 @@ function TarjetaArchivo({
         checked={marcada}
         onChange={(e) => alMarcar(e.currentTarget.checked)}
       />
-      <button type="button" class="redondo a-chat" title={t.chat.verEnChat} aria-label={con(t.chat.verNombreEnChat)} onClick={alIrAlChat}>
-        <Icono nombre="conversacion" />
-      </button>
       <div class="tarjeta-texto">
         <p class="cortado" title={tarjeta.nombre}>
           {tarjeta.nombre}
         </p>
       </div>
+      <button type="button" class="boton a-chat" aria-label={con(t.chat.verNombreEnChat)} onClick={alIrAlChat}>
+        <Icono nombre="conversacion" />
+        {t.chat.verEnChat}
+      </button>
       <div class="tarjeta-pie">
         <p class="tenue" title={detalles(tarjeta)}>
           {tamano(tarjeta.tamano)}
           <br />
           {tarjeta.mensajes > 1 ? plural(t.galeria.enMensajes, tarjeta.mensajes) : diaDe(tarjeta)}
         </p>
-        <button type="button" class="redondo a-descargar" aria-label={con(t.galeria.descargar)} onClick={alDescargar}>
+        <button type="button" class="redondo a-descargar" {...conAyuda(con(t.galeria.descargar))} onClick={alDescargar}>
           <Icono nombre="descargar" />
         </button>
         <button
           type="button"
           class="redondo a-papelera"
-          aria-label={con(t.galeria.quitar)}
+          {...conAyuda(con(t.galeria.quitar))}
           onClick={(e) => alQuitar(alPulsarConTeclado(e))}
         >
           <Icono nombre="papelera" />
