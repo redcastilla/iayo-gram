@@ -33,6 +33,16 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
       return servicio.abrirChat(p.datos.clave, opciones);
     case 'mensajes':
       return servicio.mensajes(p.datos.clave, p.datos.desde, p.datos.hasta);
+    case 'porId':
+      return servicio.porId(p.datos.clave, p.datos.ids);
+    case 'en':
+      return servicio.en(p.datos.clave, p.datos.posiciones);
+    case 'posicionDeDia':
+      return servicio.posicionDeDia(p.datos.clave, p.datos.dia);
+    case 'buscar':
+      return servicio.buscar(p.datos.clave, p.datos.busqueda, p.datos.persona, opciones);
+    case 'buscarEnTodo':
+      return servicio.buscarEnTodo(p.datos.busqueda, opciones);
     case 'archivo':
       return servicio.archivo(p.datos.ruta, opciones);
     case 'galeria':

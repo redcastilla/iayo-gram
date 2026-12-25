@@ -1,8 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { diaDe, duracion, plural, t, tamano } from '../../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
-import type { Aviso, EnlaceChat, Faltante, FichaChat, Galeria } from '../../modelo/tipos.ts';
+import type { Aviso, Elemento, EnlaceChat, Faltante, FichaChat, Galeria, ResumenChat } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
 import { descargar } from '../descargas.ts';
 import {
@@ -12,6 +12,7 @@ import {
   buscar,
   categoriaDe,
   ordenar,
+  principales,
   restaurar,
   seleccionar,
   tarjetasDe,
@@ -21,11 +22,13 @@ import {
   type VistaGaleria,
 } from '../galeria.ts';
 import { Icono, type NombreIcono } from '../iconos.tsx';
+import type { SesionLector } from '../lector.ts';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
 import { TodoEnLocal } from './carga.tsx';
 import { BarraCategorias } from './categorias.tsx';
 import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
+import { Lector } from './lector.tsx';
 import { ICONOS, IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 import { Ventana } from './ventana.tsx';
 import { Visor, detalles } from './visor.tsx';
@@ -35,21 +38,30 @@ const alPulsarConTeclado = (e: MouseEvent) => e.detail === 0;
 
 /** Un chat abierto: sus archivos por categorías y su ficha. */
 export function Archivos({
+  chat,
   ficha,
   avisos,
   inicial,
   ocupados,
+  marcadores,
+  seRecuerdan,
   encabezado,
+  alMarcar,
   alCambiar,
   alFallar,
 }: {
+  chat: ResumenChat;
   ficha: FichaChat;
   avisos: Aviso[];
   inicial: SesionGaleria;
   /** Nombres de los ZIP abiertos: ninguna descarga debe llamarse igual. */
   ocupados: ReadonlySet<string>;
+  /** Identificadores de los mensajes marcados. */
+  marcadores: number[] | undefined;
+  seRecuerdan: boolean;
   /** Título del chat, con sitio para la descarga principal. */
   encabezado: (accion?: ComponentChildren) => ComponentChildren;
+  alMarcar: (id: number, si: boolean) => void;
   /** Guarda la sesión, para encontrarla igual al volver a este chat. */
   alCambiar: (sesion: SesionGaleria) => void;
   alFallar: (codigo: CodigoError) => void;
@@ -58,6 +70,8 @@ export function Archivos({
   const [sesion, setSesion] = useState(inicial);
   const [galeria, setGaleria] = useState<Galeria | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
+  /** Cambia con cada salto al lector desde fuera de él. */
+  const [salto, setSalto] = useState(0);
   const [nota, setNota] = useState<{ texto: string; deshacer?: string[] } | null>(null);
   const zona = useRef<HTMLElement>(null);
 
@@ -96,6 +110,7 @@ export function Archivos({
     const n = new Map<VistaGaleria, number>();
     for (const e of presentes) n.set(categoriaDe(e), (n.get(categoriaDe(e)) ?? 0) + 1);
     n.set('todo', presentes.length);
+    n.set('chat', ficha.mensajes);
     n.set('papelera', papelera.size);
     n.set('enlaces', galeria?.enlaces.length ?? 0);
     n.set('faltan', galeria?.faltan.length ?? 0);
@@ -109,6 +124,11 @@ export function Archivos({
     () => ordenar(buscar(deCategoria, busqueda, (e) => `${e.nombre} ${e.ruta.slice(e.ruta.lastIndexOf('.'))}`), orden),
     [deCategoria, busqueda, orden],
   );
+  const marcados = useMemo(() => new Set(marcadores), [marcadores]);
+  const principal = useMemo(() => principales(repetidos), [repetidos]);
+  const oculto = useCallback((ruta: string) => papelera.has(principal.get(ruta) ?? ruta), [papelera, principal]);
+  // Desde el chat, el visor recorre todos los archivos en su orden.
+  const enVisor = vista === 'chat' ? presentes : visibles;
   const elegidas = useMemo(() => presentes.filter((e) => seleccion.has(e.ruta)), [presentes, seleccion]);
 
   const alTerminar = (r: Resultado) => ('error' in r ? alFallar(r.error) : setNota(r));
@@ -147,7 +167,7 @@ export function Archivos({
       (cercano ?? botones[0] ?? zona.current?.querySelector<HTMLElement>('[aria-pressed="true"]'))?.focus();
     });
 
-  const descargarUna = async (e: Tarjeta) => {
+  const descargarUna = async (e: Elemento) => {
     try {
       descargar(await pedir('archivo', { ruta: e.ruta }), nombreSeguro(e.nombre));
     } catch (error) {
@@ -155,10 +175,18 @@ export function Archivos({
     }
   };
 
+  const verEnChat = (posicion: number) => {
+    setAbierta(null);
+    setSesion((s) => ({ ...s, vista: 'chat', busqueda: '', lector: { ...s.lector, posicion, destacado: posicion } }));
+    setSalto((n) => n + 1);
+  };
+  const cambiarLector = (cambio: Partial<SesionLector>) => setSesion((s) => ({ ...s, lector: { ...s.lector, ...cambio } }));
+
   const esDeArchivos = vista === 'todo' || CATEGORIAS.some((c) => c === vista);
   const marcadas = visibles.reduce((n, e) => n + Number(seleccion.has(e.ruta)), 0);
   const vistas: VistaGaleria[] = [
     'todo',
+    'chat',
     ...CATEGORIAS.filter((c) => tarjetas.some((e) => categoriaDe(e) === c)),
     ...(galeria.enlaces.length ? (['enlaces'] as const) : []),
     ...(galeria.faltan.length ? (['faltan'] as const) : []),
@@ -202,6 +230,30 @@ export function Archivos({
               {t.galeria.verAvisos}
             </button>
           </p>
+        )}
+
+        {vista === 'chat' && (
+          <Lector
+            key={salto}
+            ficha={ficha}
+            chat={chat}
+            sesion={sesion.lector}
+            alCambiar={cambiarLector}
+            marcadores={marcados}
+            seRecuerdan={seRecuerdan}
+            alMarcar={alMarcar}
+            alFallar={alFallar}
+            oculto={oculto}
+            alVer={(ruta) => {
+              const indice = presentes.findIndex((e) => e.ruta === (principal.get(ruta) ?? ruta));
+              if (indice >= 0) setAbierta(indice);
+            }}
+            alDescargar={(e) => void descargarUna(e)}
+            alRestaurar={(ruta) => {
+              setSesion((s) => restaurar(s, [principal.get(ruta) ?? ruta]));
+              setNota(null);
+            }}
+          />
         )}
 
         {vista === 'ficha' && <Ficha ficha={ficha} avisos={avisos} />}
@@ -284,6 +336,7 @@ export function Archivos({
                       alVer={() => setAbierta(i)}
                       alMarcar={(marcar) => setSesion(seleccionar(sesion, [e.ruta], marcar))}
                       alDescargar={() => void descargarUna(e)}
+                      alIrAlChat={() => verEnChat(e.posicion)}
                       alQuitar={(conTeclado) => {
                         quitar([e.ruta]);
                         if (conTeclado) enfocar(i, '.a-papelera');
@@ -314,6 +367,7 @@ export function Archivos({
                   {e.url}
                 </a>
                 <span class="tenue">{[diaDe(e), plural(t.galeria.enMensajes, e.mensajes)].filter(Boolean).join(' · ')}</span>
+                <BotonAlChat alIr={() => verEnChat(e.posicion)} />
               </>
             )}
           </Lista>
@@ -347,6 +401,7 @@ export function Archivos({
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
+                  <BotonAlChat alIr={() => verEnChat(f.posicion)} />
                 </>
               )}
             </Lista>
@@ -364,16 +419,17 @@ export function Archivos({
           />
         )}
 
-        {abierta !== null && visibles[abierta] && (
+        {abierta !== null && enVisor[abierta] && (
           <Visor
-            tarjetas={visibles}
+            tarjetas={enVisor}
             indice={abierta}
-            seleccionada={seleccion.has(visibles[abierta].ruta)}
+            seleccionada={seleccion.has(enVisor[abierta].ruta)}
             alMover={setAbierta}
-            alSeleccionar={(marcar) => setSesion(seleccionar(sesion, [visibles[abierta]!.ruta], marcar))}
+            alSeleccionar={(marcar) => setSesion(seleccionar(sesion, [enVisor[abierta]!.ruta], marcar))}
+            alIrAlChat={() => verEnChat(enVisor[abierta]!.posicion)}
             alQuitar={() => {
-              quitar([visibles[abierta]!.ruta]);
-              setAbierta(visibles.length === 1 ? null : Math.min(abierta, visibles.length - 2));
+              quitar([enVisor[abierta]!.ruta]);
+              setAbierta(enVisor.length === 1 ? null : Math.min(abierta, enVisor.length - 2));
             }}
             alCerrar={() => setAbierta(null)}
           />
@@ -409,6 +465,7 @@ export function Archivos({
 const ICONO_DE_VISTA: Record<VistaGaleria, NombreIcono> = {
   ...ICONOS,
   todo: 'capas',
+  chat: 'conversacion',
   enlaces: 'enlace',
   faltan: 'aviso',
   papelera: 'papelera',
@@ -431,6 +488,13 @@ function Busqueda({ etiqueta, valor, alEscribir }: { etiqueta: string; valor: st
   );
 }
 
+const BotonAlChat = ({ alIr }: { alIr: () => void }) => (
+  <button type="button" class="boton" onClick={alIr}>
+    <Icono nombre="conversacion" />
+    {t.chat.verEnChat}
+  </button>
+);
+
 function TarjetaArchivo({
   tarjeta,
   indice,
@@ -438,6 +502,7 @@ function TarjetaArchivo({
   alVer,
   alMarcar,
   alDescargar,
+  alIrAlChat,
   alQuitar,
 }: {
   tarjeta: Tarjeta;
@@ -446,6 +511,7 @@ function TarjetaArchivo({
   alVer: () => void;
   alMarcar: (marcar: boolean) => void;
   alDescargar: () => void;
+  alIrAlChat: () => void;
   alQuitar: (conTeclado: boolean) => void;
 }) {
   const con = (texto: string) => texto.replace('{detalle}', () => tarjeta.nombre);
@@ -465,6 +531,9 @@ function TarjetaArchivo({
         checked={marcada}
         onChange={(e) => alMarcar(e.currentTarget.checked)}
       />
+      <button type="button" class="redondo a-chat" title={t.chat.verEnChat} aria-label={con(t.chat.verNombreEnChat)} onClick={alIrAlChat}>
+        <Icono nombre="conversacion" />
+      </button>
       <div class="tarjeta-texto">
         <p class="cortado" title={tarjeta.nombre}>
           {tarjeta.nombre}
@@ -517,7 +586,7 @@ function Lista<T>({
       <Busqueda etiqueta={etiquetaBusqueda} valor={busqueda} alEscribir={alBuscar} />
       {visibles.length ? (
         <Ventana total={visibles.length} alto={4.25} separacion={0.5} etiqueta={etiqueta} prueba={prueba} clave={(i) => i}>
-          {(i) => <div class="renglon">{children(visibles[i]!)}</div>}
+          {(i) => <div class="renglon con-boton">{children(visibles[i]!)}</div>}
         </Ventana>
       ) : (
         <p class="panel">{t.galeria.sinResultados}</p>

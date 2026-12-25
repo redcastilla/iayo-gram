@@ -26,6 +26,7 @@ export function Visor({
   seleccionada,
   alMover,
   alSeleccionar,
+  alIrAlChat,
   alQuitar,
   alCerrar,
 }: {
@@ -34,6 +35,7 @@ export function Visor({
   seleccionada: boolean;
   alMover: (indice: number) => void;
   alSeleccionar: (marcar: boolean) => void;
+  alIrAlChat: () => void;
   alQuitar: () => void;
   alCerrar: () => void;
 }) {
@@ -62,6 +64,9 @@ export function Visor({
           <h2 data-prueba="visor-nombre">{tarjeta.nombre}</h2>
           <p class="tenue">{detalles(tarjeta)}</p>
         </div>
+        <button type="button" class="redondo al-chat" aria-label={t.chat.verEnChat} title={t.chat.verEnChat} onClick={alIrAlChat}>
+          <Icono nombre="conversacion" />
+        </button>
         <button type="button" class="redondo" aria-label={t.visor.cerrar} onClick={alCerrar}>
           <Icono nombre="cerrar" />
         </button>

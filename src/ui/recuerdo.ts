@@ -17,6 +17,11 @@ export interface Recordada {
   periodo?: [primera: number, ultima: number] | undefined;
   /** Si es la última que se abrió, para volver a ella al recargar. No se guarda cuándo. */
   ultima?: boolean | undefined;
+  /**
+   * Mensajes marcados: solo su identificador, por la posición del chat en la exportación. Nunca el texto, el
+   * autor ni el nombre o el identificador del chat.
+   */
+  marcadores?: Record<string, number[]> | undefined;
   /** Acceso a la carpeta o al ZIP. No contiene los archivos, y leerlos exige permiso. */
   manejador: FileSystemHandle;
 }
@@ -24,8 +29,15 @@ export interface Recordada {
 const BASE = 'iayo-gram';
 const ALMACEN = 'importaciones';
 
+const soloNumeros = (marcadores: Recordada['marcadores']): Record<string, number[]> =>
+  Object.fromEntries(
+    Object.entries(marcadores ?? {})
+      .map(([chat, ids]) => [chat, ids.filter(Number.isSafeInteger)] as const)
+      .filter(([, ids]) => ids.length),
+  );
+
 /** Copia campo a campo, para que nunca se guarde algo añadido después por descuido. */
-const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, ultima, manejador }: Recordada): Recordada => ({
+const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, ultima, marcadores, manejador }: Recordada): Recordada => ({
   id,
   nombre,
   orden,
@@ -33,6 +45,7 @@ const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, ultima, man
   fecha,
   periodo,
   ultima: ultima === true,
+  marcadores: soloNumeros(marcadores),
   manejador,
 });
 
@@ -104,27 +117,38 @@ export const leerRecordadas = (): Promise<Recordada[] | null> =>
 export const activarRecuerdo = (lista: Recordada[]): Promise<boolean> =>
   enOrden(() => escribir((almacen) => lista.forEach((r) => almacen.put(soloLoPrevisto(r))), true));
 
-/** Guarda la que se acaba de abrir, que pasa a ser la última, también respecto a lo abierto en otras pestañas. */
+/**
+ * Guarda la que se acaba de abrir, que pasa a ser la última. Si ya estaba, vale lo guardado: otra pestaña ha podido
+ * cambiarle el nombre o los marcadores.
+ */
 export const recordar = (r: Recordada): Promise<boolean> =>
   enOrden(() =>
     escribir((almacen) => {
       const guardadas = almacen.getAll();
       guardadas.onsuccess = () => {
-        for (const otra of guardadas.result as Recordada[]) if (otra.ultima) almacen.put({ ...otra, ultima: false });
-        almacen.put(soloLoPrevisto({ ...r, ultima: true }));
+        const todas = guardadas.result as Recordada[];
+        for (const otra of todas) if (otra.ultima && otra.id !== r.id) almacen.put(soloLoPrevisto({ ...otra, ultima: false }));
+        const previa = todas.find((x) => x.id === r.id);
+        almacen.put(soloLoPrevisto({ ...r, ...previa, manejador: r.manejador, ultima: true }));
       };
     }),
   );
 
+export interface CambioRecordada {
+  id: string;
+  /** Solo lo que cambia, a partir de lo que haya guardado. */
+  cambio: (guardada: Recordada) => Partial<Recordada>;
+}
+
 /** Solo cambia las que siguen guardadas: no recupera una que se haya quitado en otra pestaña. */
-export const actualizarRecordadas = (cambiadas: Recordada[]): Promise<boolean> =>
+export const actualizarRecordadas = (cambios: CambioRecordada[]): Promise<boolean> =>
   enOrden(() =>
     escribir((almacen) => {
-      for (const r of cambiadas) {
-        const previa = almacen.get(r.id);
+      for (const { id, cambio } of cambios) {
+        const previa = almacen.get(id);
         previa.onsuccess = () => {
           const guardada = previa.result as Recordada | undefined;
-          if (guardada) almacen.put(soloLoPrevisto({ ...r, ultima: guardada.ultima }));
+          if (guardada) almacen.put(soloLoPrevisto({ ...guardada, ...cambio(guardada) }));
         };
       }
     }),

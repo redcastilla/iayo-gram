@@ -1,6 +1,6 @@
 import { IDIOMA, t } from '../i18n/indice.ts';
 import type { ResumenChat, TipoChat } from '../modelo/tipos.ts';
-import { simplificar } from './texto.ts';
+import { palabrasDe, simplificar } from '../modelo/texto.ts';
 
 export const GRUPOS = ['personales', 'grupos', 'canales', 'bots', 'otros'] as const;
 export type Grupo = (typeof GRUPOS)[number];
@@ -41,7 +41,7 @@ const alfabetico = new Intl.Collator(IDIOMA, { numeric: true, sensitivity: 'base
 
 /** Busca sin distinguir acentos ni mayúsculas; con varias palabras, deben aparecer todas. */
 export function filtrarChats(chats: ResumenChat[], { busqueda, grupo, orden }: Filtro): ResumenChat[] {
-  const palabras = simplificar(busqueda).split(/\s+/).filter(Boolean);
+  const palabras = palabrasDe(busqueda);
   const salida = chats.filter((chat) => {
     if (grupo !== 'todos' && grupoDe(chat) !== grupo) return false;
     const nombre = simplificar(nombreDeChat(chat));

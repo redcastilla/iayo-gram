@@ -179,14 +179,16 @@ export interface FichaChat {
   avisos: Aviso[];
 }
 
-interface ConFecha {
+interface EnChat {
+  /** Posición en el chat del primer mensaje en que aparece. */
+  posicion: number;
   /** Segundos Unix del primer mensaje en que aparece. */
   fecha: number | null;
   desfase: number | null;
 }
 
 /** Un archivo disponible de la galería. Si varios mensajes citan la misma ruta, solo hay uno. */
-export interface Elemento extends ConFecha {
+export interface Elemento extends EnChat {
   /** También lo identifica. */
   ruta: string;
   clase: ClaseAdjunto;
@@ -199,7 +201,7 @@ export interface Elemento extends ConFecha {
   spoiler: boolean;
 }
 
-export interface Faltante extends ConFecha {
+export interface Faltante extends EnChat {
   clase: ClaseAdjunto;
   nombre: string | null;
   estado: Exclude<EstadoArchivo, 'disponible'>;
@@ -208,7 +210,7 @@ export interface Faltante extends ConFecha {
   duracion: number | null;
 }
 
-export interface EnlaceChat extends ConFecha {
+export interface EnlaceChat extends EnChat {
   /** Ya validado: `http`, `https` o `mailto`. */
   url: string;
   mensajes: number;
@@ -218,6 +220,20 @@ export interface Galeria {
   elementos: Elemento[];
   faltan: Faltante[];
   enlaces: EnlaceChat[];
+}
+
+/** Un mensaje y su posición en el chat. */
+export interface Situado {
+  posicion: number;
+  mensaje: Mensaje;
+}
+
+/** Lo encontrado en un chat al buscar en todos. */
+export interface HallazgosChat {
+  clave: string;
+  total: number;
+  /** Solo los primeros. */
+  primeros: Situado[];
 }
 
 export interface ResultadoAbrir {

@@ -24,6 +24,7 @@ const elemento = (ruta: string, campos: Partial<Elemento> = {}): Elemento => ({
   duracion: null,
   miniatura: null,
   spoiler: false,
+  posicion: 0,
   fecha: null,
   desfase: null,
   ...campos,

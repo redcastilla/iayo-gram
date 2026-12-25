@@ -351,6 +351,7 @@ export function normalizarMensaje(m: Crudo, contexto: Contexto): Mensaje {
   }
   // En los mensajes de servicio, `title` es el nombre nuevo del grupo y no el de una canción.
   if (servicio && m['title'] !== undefined) sobrantes.push(['title', m['title']]);
+  if (servicio && m['duration_seconds'] !== undefined) sobrantes.push(['duration_seconds', m['duration_seconds']]);
 
   const rico = m['rich_message'] === undefined ? null : leerRico(m['rich_message'], contexto);
   const entidades = leerTexto(m['text_entities'], contexto);

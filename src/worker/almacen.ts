@@ -1,6 +1,8 @@
 import { nombreDe } from '../fuentes/rutas.ts';
 import { enlaceDe } from '../modelo/enlaces.ts';
 import { comprobarCancelacion } from '../modelo/errores.ts';
+import { clavePersona, diaDeLocal, localDe, textoBuscable } from '../modelo/mensajes.ts';
+import { palabrasDe } from '../modelo/texto.ts';
 import type {
   Adjunto,
   Aviso,
@@ -12,6 +14,7 @@ import type {
   Galeria,
   Mensaje,
   Persona,
+  Situado,
 } from '../modelo/tipos.ts';
 
 export interface PaginaMensajes {
@@ -39,6 +42,14 @@ export interface AdjuntoIndexado {
 
 const PAGINAS_EN_MEMORIA = 12;
 
+/** Lo que se busca en cada mensaje, y quién lo escribió. */
+interface Buscable {
+  texto: string;
+  autor: string | null;
+}
+/** Texto que se conserva para que la segunda búsqueda sea inmediata. Lo que no quepa se vuelve a leer. */
+const CARACTERES_EN_MEMORIA = 60_000_000;
+
 /**
  * Un chat abierto. En memoria solo quedan la posición de cada página, los adjuntos y los totales; los
  * mensajes se vuelven a interpretar al pedirlos, con una pequeña caché. Así el consumo no depende del
@@ -52,6 +63,11 @@ export class AlmacenChat {
   private readonly fuente: FuentePaginas;
   private readonly cache = new Map<number, Promise<PaginaMensajes>>();
   private resumen!: FichaChat;
+  private readonly posiciones = new Map<number, number>();
+  /** Dónde empieza cada día, en el orden del chat. */
+  private readonly dias: { dia: number; posicion: number }[] = [];
+  private readonly buscables = new Map<number, Buscable[]>();
+  private caracteres = 0;
 
   private constructor(fuente: FuentePaginas) {
     this.fuente = fuente;
@@ -70,9 +86,10 @@ export class AlmacenChat {
       const inicio = almacen.inicios.at(-1)!;
       pagina.mensajes.forEach((m, i) => {
         ficha.anotar(m);
+        almacen.situar(m, inicio + i);
         const { fecha, desfase } = m;
         for (const adjunto of m.adjuntos) almacen.adjuntos.push({ posicion: inicio + i, adjunto, fecha, desfase });
-        almacen.anotarEnlaces(m);
+        almacen.anotarEnlaces(m, inicio + i);
       });
       ficha.anotarPagina(pagina);
       almacen.inicios.push(inicio + pagina.mensajes.length);
@@ -86,7 +103,15 @@ export class AlmacenChat {
     return this.resumen;
   }
 
-  private anotarEnlaces({ texto, fecha, desfase }: Mensaje): void {
+  private situar(m: Mensaje, posicion: number): void {
+    if (!this.posiciones.has(m.id)) this.posiciones.set(m.id, posicion);
+    const local = localDe(m);
+    if (local === null) return;
+    const dia = diaDeLocal(local);
+    if (this.dias.at(-1)?.dia !== dia) this.dias.push({ dia, posicion });
+  }
+
+  private anotarEnlaces({ texto, fecha, desfase }: Mensaje, posicion: number): void {
     const vistos = new Set<string>();
     for (const f of texto) {
       const url = enlaceDe(f);
@@ -94,7 +119,7 @@ export class AlmacenChat {
       vistos.add(url);
       const conocido = this.enlaces.get(url);
       if (conocido) conocido.mensajes++;
-      else this.enlaces.set(url, { url, mensajes: 1, fecha, desfase });
+      else this.enlaces.set(url, { url, mensajes: 1, posicion, fecha, desfase });
     }
   }
 
@@ -102,7 +127,7 @@ export class AlmacenChat {
   galeria(tamanoDe: (ruta: string) => number): Galeria {
     const elementos = new Map<string, Elemento>();
     const faltan: Galeria['faltan'] = [];
-    for (const { adjunto: a, fecha, desfase } of this.adjuntos) {
+    for (const { adjunto: a, posicion, fecha, desfase } of this.adjuntos) {
       if (a.estado !== 'disponible' || a.ruta === null) {
         faltan.push({
           clase: a.clase,
@@ -111,6 +136,7 @@ export class AlmacenChat {
           tamano: a.tamano,
           tamanoAproximado: a.tamanoAproximado,
           duracion: a.duracion,
+          posicion,
           fecha,
           desfase,
         });
@@ -130,6 +156,7 @@ export class AlmacenChat {
         duracion: a.duracion,
         miniatura: a.miniatura?.estado === 'disponible' ? a.miniatura.ruta : null,
         spoiler: a.spoiler,
+        posicion,
         fecha,
         desfase,
       });
@@ -152,6 +179,61 @@ export class AlmacenChat {
       for (const m of mensajes.slice(Math.max(0, inicio - base), Math.max(0, fin - base))) salida.push(m);
     }
     return salida;
+  }
+
+  /** Mensajes con esos identificadores, en el orden del chat. Los que no estén se omiten. */
+  porId(ids: number[]): Promise<Situado[]> {
+    return this.en(ids.map((id) => this.posiciones.get(id)).filter((p) => p !== undefined));
+  }
+
+  async en(posiciones: number[]): Promise<Situado[]> {
+    const salida: Situado[] = [];
+    for (const posicion of [...new Set(posiciones)].sort((a, b) => a - b)) {
+      const [mensaje] = await this.mensajes(posicion, posicion + 1);
+      if (mensaje) salida.push({ posicion, mensaje });
+    }
+    return salida;
+  }
+
+  /** Primer mensaje de ese día o, si no hubo ninguno, del siguiente con mensajes. */
+  posicionDeDia(dia: number): number | null {
+    return (this.dias.find((d) => d.dia >= dia) ?? this.dias.at(-1))?.posicion ?? null;
+  }
+
+  /** Posiciones de los mensajes que tienen todas las palabras y, si se indica, son de esa persona. */
+  async buscar(
+    busqueda: string,
+    persona: string | null,
+    opciones: { senal?: AbortSignal | undefined; alProgresar?: ((hechos: number, total: number) => void) | undefined } = {},
+  ): Promise<number[]> {
+    const palabras = palabrasDe(busqueda);
+    const salida: number[] = [];
+    if (!palabras.length && persona === null) return salida;
+    for (let p = 0; p < this.fuente.paginas; p++) {
+      comprobarCancelacion(opciones.senal);
+      const inicio = this.inicios[p]!;
+      (await this.textos(p)).forEach(({ texto, autor }, i) => {
+        if ((persona === null || autor === persona) && palabras.every((x) => texto.includes(x))) salida.push(inicio + i);
+      });
+      opciones.alProgresar?.(p + 1, this.fuente.paginas);
+    }
+    return salida;
+  }
+
+  private async textos(p: number): Promise<Buscable[]> {
+    const guardados = this.buscables.get(p);
+    if (guardados) return guardados;
+    const { mensajes } = await (this.cache.get(p) ?? this.fuente.leer(p));
+    const textos = mensajes.map((m) => ({
+      texto: textoBuscable(m),
+      autor: m.clase === 'mensaje' && m.remitente ? clavePersona(m.remitente) : null,
+    }));
+    const ocupan = textos.reduce((n, b) => n + b.texto.length, 0);
+    if (this.caracteres + ocupan <= CARACTERES_EN_MEMORIA && !this.buscables.has(p)) {
+      this.caracteres += ocupan;
+      this.buscables.set(p, textos);
+    }
+    return textos;
   }
 
   private paginaDe(posicion: number): number {
@@ -202,14 +284,14 @@ class Ficha {
     if (m.clase === 'servicio') this.servicio++;
     if (m.clase === 'no_admitido') this.noAdmitidos++;
     if (m.fecha !== null) {
-      const local = m.fecha + (m.desfase ?? 0) * 60;
+      const local = localDe(m)!;
       if (this.primera === null || local < this.primera) this.primera = local;
       if (this.ultima === null || local > this.ultima) this.ultima = local;
       if (m.desfase === null) this.sinZona++;
     }
     if (m.clase !== 'mensaje' || !m.remitente) return;
     const { id, nombre } = m.remitente;
-    const clave = id ?? `nombre:${nombre}`;
+    const clave = clavePersona(m.remitente);
     const persona = this.participantes.get(clave);
     if (persona) {
       persona.mensajes++;

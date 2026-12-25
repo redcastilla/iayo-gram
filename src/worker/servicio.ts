@@ -7,14 +7,18 @@ import { paginasDeHtml, paginasPorCarpeta, resolverEnlace } from '../formatos/ht
 import { indexarJson, leerLote, lectorDeBlob, type ChatIndexado, type LectorBytes } from '../formatos/json/escaner.ts';
 import { normalizarMensaje } from '../formatos/json/mensajes.ts';
 import { ErrorApp, comprobarCancelacion } from '../modelo/errores.ts';
+import { textoBuscable } from '../modelo/mensajes.ts';
+import { palabrasDe } from '../modelo/texto.ts';
 import {
   TIPOS_CHAT,
   type Aviso,
   type FichaChat,
   type Galeria,
+  type HallazgosChat,
   type Mensaje,
   type ResultadoAbrir,
   type ResumenChat,
+  type Situado,
   type TipoChat,
 } from '../modelo/tipos.ts';
 import { AlmacenChat, type FuentePaginas } from './almacen.ts';
@@ -23,7 +27,7 @@ import { buscarRepetidos } from './repetidos.ts';
 
 export type Origen = { tipo: 'archivos'; archivos: ArchivoSuelto[] } | { tipo: 'zip'; zip: File };
 
-export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'repetidos' | 'comprimiendo';
+export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo';
 export interface Progreso {
   fase: Fase;
   hechos: number;
@@ -47,6 +51,9 @@ interface ChatHtml {
 
 /** Basta para leer el nombre del chat sin interpretar la página entera. */
 const CABECERA_HTML = 32 * 1024;
+
+/** Mensajes que se enseñan de cada chat al buscar en todos. */
+const PRIMEROS = 3;
 
 /** Estado de lo cargado. No depende del Worker, para poder probarlo directamente. */
 export class Servicio {
@@ -197,8 +204,58 @@ export class Servicio {
   }
 
   async mensajes(clave: string, desde: number, hasta: number): Promise<Mensaje[]> {
+    return (await this.almacen(clave)).mensajes(desde, hasta);
+  }
+
+  async porId(clave: string, ids: number[]): Promise<Situado[]> {
+    return (await this.almacen(clave)).porId(ids);
+  }
+
+  async en(clave: string, posiciones: number[]): Promise<Situado[]> {
+    return (await this.almacen(clave)).en(posiciones);
+  }
+
+  async posicionDeDia(clave: string, dia: number): Promise<number | null> {
+    return (await this.almacen(clave)).posicionDeDia(dia);
+  }
+
+  async buscar(clave: string, busqueda: string, persona: string | null, { senal, alProgresar }: Opciones = {}): Promise<number[]> {
+    return (await this.almacen(clave)).buscar(busqueda, persona, {
+      senal,
+      alProgresar: (hechos, total) => alProgresar?.({ fase: 'buscando', hechos, total }),
+    });
+  }
+
+  /** Busca en todos los chats sin abrirlos: no cambia el que se está viendo. */
+  async buscarEnTodo(busqueda: string, { senal, alProgresar }: Opciones = {}): Promise<HallazgosChat[]> {
+    const palabras = palabrasDe(busqueda);
+    if (!palabras.length) return [];
+    const total = [...this.chats.values()].reduce((n, c) => n + c.fuente.paginas, 0);
+    const salida: HallazgosChat[] = [];
+    let hechos = 0;
+    for (const [clave, { fuente }] of this.chats) {
+      const hallazgos: HallazgosChat = { clave, total: 0, primeros: [] };
+      let posicion = 0;
+      for (let p = 0; p < fuente.paginas; p++) {
+        comprobarCancelacion(senal);
+        for (const mensaje of (await fuente.leer(p)).mensajes) {
+          const texto = textoBuscable(mensaje);
+          if (palabras.every((x) => texto.includes(x))) {
+            hallazgos.total++;
+            if (hallazgos.primeros.length < PRIMEROS) hallazgos.primeros.push({ posicion, mensaje });
+          }
+          posicion++;
+        }
+        alProgresar?.({ fase: 'buscando', hechos: ++hechos, total });
+      }
+      if (hallazgos.total) salida.push(hallazgos);
+    }
+    return salida;
+  }
+
+  private async almacen(clave: string): Promise<AlmacenChat> {
     if (this.abierto?.clave !== clave) await this.abrirChat(clave);
-    return this.abierto!.almacen.mensajes(desde, hasta);
+    return this.abierto!.almacen;
   }
 
   async galeria(clave: string, opciones: Opciones = {}): Promise<Galeria> {

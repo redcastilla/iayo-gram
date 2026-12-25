@@ -64,6 +64,7 @@ test('abre una cuenta completa y se maneja con el teclado', async ({ app }, info
   await app.keyboard.press('Enter');
   await expect(dato(app, 'titulo')).toHaveText('Vecinos sintéticos');
   await expect(dato(app, 'titulo')).toBeFocused();
+  await verFicha(app);
   await expect(dato(app, 'mensajes')).toHaveText('3');
   await app.getByRole('button', { name: 'Todos los chats' }).click();
   // La búsqueda se conserva al volver.
@@ -89,7 +90,9 @@ test('abre 100.000 mensajes y se puede cancelar', async ({ app }, info) => {
   await app.getByRole('button', { name: 'Cancelar' }).click();
   await expect(dato(app, 'error')).toHaveText('Carga cancelada.');
   await dato(app, 'archivo').setInputFiles(grande);
-  await expect(dato(app, 'mensajes')).toHaveText('100.000', { timeout: 20_000 });
+  await dato(app, 'lector').waitFor({ timeout: 20_000 });
+  await verFicha(app);
+  await expect(dato(app, 'mensajes')).toHaveText('100.000');
   await expect(dato(app, 'adjuntos')).toHaveText('5.000');
 });
 
@@ -134,6 +137,7 @@ test('HTML: abre una cuenta completa', async ({ app }, info) => {
   await expect(dato(app, 'chats').locator('.chat-nombre')).toHaveText(['Mensajes guardados', 'Vecinos sintéticos', 'Canal antiguo']);
   await expect(dato(app, 'chats')).toContainText('Canal · Abandonado');
   await dato(app, 'chats').getByRole('button', { name: 'Vecinos' }).click();
+  await verFicha(app);
   await expect(dato(app, 'mensajes')).toHaveText('3');
 });
 
@@ -156,7 +160,9 @@ test('selector con 600 chats: busca, filtra y ordena', async ({ app }, info) => 
 test('HTML: abre 30.000 mensajes en 30 páginas sueltas', async ({ app }, info) => {
   const carpeta = crearCarpeta(info.outputPath('grande'), chatEnHtml(chatGrande(30_000)));
   await dato(app, 'archivo').setInputFiles(Array.from({ length: 30 }, (_, i) => `${carpeta}/messages${i ? i + 1 : ''}.html`));
-  await expect(dato(app, 'mensajes')).toHaveText('30.000', { timeout: 30_000 });
+  await dato(app, 'lector').waitFor({ timeout: 30_000 });
+  await verFicha(app);
+  await expect(dato(app, 'mensajes')).toHaveText('30.000');
   await expect(dato(app, 'participantes')).toHaveText('4');
 });
 

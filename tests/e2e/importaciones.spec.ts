@@ -26,6 +26,14 @@ const opcion = async (app: Page, nombre: string, accion: string) => {
 };
 const otra = (app: Page) => app.getByRole('button', { name: 'Abrir otra exportación' }).click();
 
+/** Marca el primer mensaje y enseña la lista de marcadores. */
+const marcarPrimero = async (app: Page) => {
+  await dato(app, 'categorias').getByRole('button', { name: 'Leer chat' }).click();
+  await app.locator('[data-posicion="0"] .estrella').click();
+  await app.locator('.pestanas button').last().click();
+  await expect(dato(app, 'marcadores').locator('.hallazgo')).toHaveCount(1);
+};
+
 /** Todo lo que un HTML abierto desde el disco puede dejar guardado. */
 const guardado = (page: Page) =>
   page.evaluate(async () => {
@@ -119,6 +127,9 @@ test('con la casilla desactivada no se guarda nada', async ({ app }, info) => {
   await soltar(app, crearCarpeta(info.outputPath('playa'), PLAYA));
   await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
   await app.locator('.tarjeta .a-papelera').first().click();
+  // Un marcador también se queda solo en memoria.
+  await marcarPrimero(app);
+  await expect(dato(app, 'marcadores')).toContainText('Los marcadores se pierden al cerrar o recargar');
   await otra(app);
   await dato(app, 'archivo').setInputFiles(await crearZip(info.outputPath('monte.zip'), MONTE));
   await expect(nombres(app)).toHaveText(['Monte sintético', 'Playa sintética']);
@@ -170,7 +181,7 @@ test('cambia entre importaciones conservando lo hecho en cada una', async ({ app
 test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo', async ({ app }, info) => {
   const playa = crearCarpeta(info.outputPath('playa'), PLAYA);
   await expect(app.getByRole('checkbox', { name: 'Recordar mis importaciones' })).toHaveAccessibleDescription(
-    /nunca mensajes ni adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres/,
+    /identificador numérico de los mensajes que marques, con la posición de su chat, nunca su texto, su autor ni sus adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres/,
   );
   await soltar(app, playa);
   await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
@@ -190,7 +201,7 @@ test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo
   // Exactamente estos campos: nada de mensajes, participantes ni adjuntos.
   const { bases, registros, otros } = await guardado(app);
   expect({ bases, otros }).toEqual({ bases: ['iayo-gram'], otros: 0 });
-  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden', 'periodo', 'ultima']));
+  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'marcadores', 'nombre', 'orden', 'periodo', 'ultima']));
   expect(registros.map((r) => `${r['nombre']}: ${r['manejador']}`).sort()).toEqual(['Monte sintético: monte.zip', 'Vacaciones: playa']);
 
   await responder(app, 'prompt');
@@ -215,6 +226,62 @@ test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo
   await app.reload();
   await expect(casilla(app)).not.toBeChecked();
   await expect(nombres(app)).toHaveCount(0);
+});
+
+test('de los marcadores solo guarda el identificador, y se borran al quitar la importación o desactivar la casilla', async ({ app }, info) => {
+  const secreto = 'palabra-que-no-debe-guardarse';
+  const datos = chat(
+    [mensaje(7), mensaje(41, { text: secreto, from: 'Autora Inventada', from_id: 'user777' }), mensaje(52)],
+    { name: 'Con marcadores', id: 987654 },
+  );
+  await soltar(app, crearCarpeta(info.outputPath('uno'), { 'result.json': aJson(datos) }));
+  // Marcado antes de activar la casilla: al activarla, también se guarda.
+  await marcarPrimero(app);
+  expect(await guardado(app)).toEqual(NADA);
+  await marcar(app, true);
+  await expect(dato(app, 'marcadores')).toContainText('solo guarda el identificador');
+  await app.locator('[data-posicion="1"] .estrella').click();
+  const marcadores = async () => (await guardado(app)).registros.map((r) => r['marcadores']);
+  await expect.poll(marcadores).toEqual([{ '0-0': [7, 41] }]);
+  const todo = JSON.stringify(await guardado(app));
+  for (const dato of [secreto, 'Autora', 'user777', '987654', 'Ejemplo', 'user100']) expect(todo).not.toContain(dato);
+
+  // Siguen al recargar, y cambiar el nombre no los pierde.
+  await mantenerPermiso(app, 'Con marcadores');
+  await app.reload();
+  await expect(dato(app, 'titulo')).toHaveText('Con marcadores');
+  await opcion(app, 'Con marcadores', 'Fijar arriba');
+  await app.locator('.pestanas button').last().click();
+  await expect(dato(app, 'marcadores').locator('.hallazgo')).toHaveCount(2);
+  await dato(app, 'marcadores').locator('.estrella').first().click();
+  await expect.poll(marcadores).toEqual([{ '0-0': [41] }]);
+  await expect(dato(app, 'marcadores').locator('.hallazgo')).toContainText([secreto]);
+
+  // Al desactivarla se borra todo; lo de esta visita sigue en pantalla.
+  await marcar(app, false);
+  await expect(dato(app, 'nota-general')).toContainText('Se ha borrado todo lo guardado');
+  expect(await guardado(app)).toEqual(NADA);
+  await expect(dato(app, 'marcadores').locator('.hallazgo')).toHaveCount(1);
+  await app.locator('[data-posicion="2"] .estrella').click();
+  await expect(dato(app, 'marcadores').locator('.hallazgo')).toHaveCount(2);
+  expect(await guardado(app)).toEqual(NADA);
+
+  await marcar(app, true);
+  await expect.poll(marcadores).toEqual([{ '0-0': [41, 52] }]);
+  await opcion(app, 'Con marcadores', 'Quitar de la lista');
+  await expect.poll(async () => (await guardado(app)).registros).toEqual([]);
+});
+
+test('dos pestañas marcan mensajes sin pisarse', async ({ app, context }, info) => {
+  await marcar(app, true);
+  await soltar(app, crearCarpeta(info.outputPath('uno'), { 'result.json': aJson(chat([mensaje(1), mensaje(2), mensaje(3)], { name: 'Compartida' })) }));
+  await marcarPrimero(app);
+  const pestana = await context.newPage();
+  await pestana.goto(APP);
+  await expect(dato(pestana, 'titulo')).toHaveText('Compartida');
+  await pestana.locator('[data-posicion="1"] .estrella').click();
+  await app.locator('[data-posicion="2"] .estrella').click();
+  await expect.poll(async () => (await guardado(app)).registros.map((r) => r['marcadores'])).toEqual([{ '0-0': [1, 2, 3] }]);
 });
 
 test('explica la falta de permiso y las carpetas movidas, y deja elegirlas otra vez', async ({ app }, info) => {

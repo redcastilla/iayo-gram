@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
+import { ADJUNTOS_CONVERSACION, CONVERSACION } from '../sinteticos/conversacion.ts';
 import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
 import { png, tgs, videomensaje } from '../sinteticos/medios.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
@@ -158,6 +159,19 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await f.ir(APP);
     await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('cuenta.zip'), CUENTA_HTML));
     await expect.poll(() => f.texto('chats')).toContain('Canal antiguo');
+
+    // Lector: se desplaza, carga más mensajes y salta a uno.
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('largo.zip'), { 'result.json': aJson(CONVERSACION), ...ADJUNTOS_CONVERSACION }));
+    await expect.poll(() => f.texto('categorias')).toContain('Leer chat');
+    await f.evaluar(`document.querySelector('.categorias-tira button:nth-child(2)').click()`);
+    await expect.poll(() => f.texto('conversacion')).toContain('Laia Ejemplo creó el grupo «Vecinos sintéticos»');
+    await f.evaluar(`(() => { const c = document.querySelector('.conversacion'); c.scrollTop = c.scrollHeight })()`);
+    await expect.poll(() => f.evaluar(`document.querySelectorAll('[data-posicion]').length`)).toBeGreaterThan(100);
+    await f.evaluar(`document.querySelector('[aria-label="Ir al final"]').click()`);
+    await expect.poll(() => f.texto('conversacion')).toContain('El último responde al segundo');
+    await f.evaluar(`document.querySelector('[data-posicion="1000"] .cita').click()`);
+    await expect.poll(() => f.evaluar(`document.activeElement?.dataset?.posicion ?? ''`)).toBe('1');
 
     // Galería: miniatura visible, pegatina dibujada y ZIP creado.
     await f.ir(APP);

@@ -3,10 +3,12 @@ import { puedeRecordar, type Elegido } from '../fuentes/manejadores.ts';
 import type { CodigoError } from '../modelo/errores.ts';
 import type { FichaChat } from '../modelo/tipos.ts';
 import { huella, primerOrden, recordable, type Importacion } from './importaciones.ts';
-import { activarRecuerdo, actualizarRecordadas, leerRecordadas, olvidar, olvidarTodo, recordar } from './recuerdo.ts';
+import { activarRecuerdo, actualizarRecordadas, leerRecordadas, olvidar, olvidarTodo, recordar, type Recordada } from './recuerdo.ts';
 
 /** `null` mientras se comprueba; `no-disponible` si el navegador no puede recordar. */
 export type EstadoRecuerdo = boolean | null | 'no-disponible';
+
+const CAMBIABLES = ['nombre', 'orden', 'fijada', 'periodo'] as const;
 
 /** Lista de importaciones: siempre en memoria y, solo con la casilla activada, también guardada. */
 export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
@@ -48,8 +50,15 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
   /** Aplica cambios de nombre, orden, fijado o periodo. */
   function cambiar(cambiadas: Importacion[]) {
     const nuevas = new Map(cambiadas.map((i) => [i.id, i]));
+    const cambios = actual.current.flatMap((antes) => {
+      const ahora = nuevas.get(antes.id);
+      const campos = CAMBIABLES.filter((c) => ahora && ahora[c] !== antes[c]);
+      return ahora && campos.length
+        ? [{ id: ahora.id, cambio: () => Object.fromEntries(campos.map((c) => [c, ahora[c]])) as Partial<Recordada> }]
+        : [];
+    });
     poner(actual.current.map((i) => nuevas.get(i.id) ?? i));
-    void guardar(() => actualizarRecordadas(cambiadas.filter(recordable)));
+    void guardar(() => actualizarRecordadas(cambios));
   }
 
   /** Anota lo que se acaba de abrir. Si ya estaba en la lista, conserva su nombre y su sitio. */
@@ -72,6 +81,7 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
       fecha: previa?.fecha ?? Date.now(),
       periodo: previa?.periodo,
       ultima: true,
+      marcadores: previa?.marcadores,
       manejador: manejador ?? previa?.manejador ?? null,
       archivos,
     };
@@ -86,6 +96,16 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     const i = actual.current.find((una) => una.id === id);
     if (!i || primera === null || ultima === null) return;
     if (i.periodo?.[0] !== primera || i.periodo[1] !== ultima) cambiar([{ ...i, periodo: [primera, ultima] }]);
+  }
+
+  /** Marca o desmarca un mensaje. Solo se guarda su identificador, y solo con la casilla activada. */
+  function marcarMensaje(id: string, chat: string, mensaje: number, si: boolean) {
+    const cambio = ({ marcadores = {} }: Pick<Recordada, 'marcadores'>) => {
+      const otros = (marcadores[chat] ?? []).filter((m) => m !== mensaje);
+      return { marcadores: { ...marcadores, [chat]: si ? [...otros, mensaje] : otros } };
+    };
+    poner(actual.current.map((i) => (i.id === id ? { ...i, ...cambio(i) } : i)));
+    void guardar(() => actualizarRecordadas([{ id, cambio }]));
   }
 
   function quitar(id: string) {
@@ -117,5 +137,5 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     }
   }
 
-  return { lista, recuerda, cambiar, registrar, anotarPeriodo, quitar, activar, desactivar };
+  return { lista, recuerda, cambiar, registrar, anotarPeriodo, marcarMensaje, quitar, activar, desactivar };
 }

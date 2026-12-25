@@ -8,6 +8,7 @@ import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts'
 import { crearCliente, pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
 import { Archivos } from './componentes/archivos.tsx';
+import { BusquedaGlobal, type EstadoBusquedaGlobal } from './componentes/busqueda-global.tsx';
 import { BarraProgreso, ZonaCarga } from './componentes/carga.tsx';
 import { Avisos, SelectorChats } from './componentes/chats.tsx';
 import { useDescargaZip } from './componentes/descarga.tsx';
@@ -18,6 +19,7 @@ import { useImportaciones } from './estado-importaciones.ts';
 import { prepararExportacion } from './exportar.ts';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono } from './iconos.tsx';
+import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
 import { nombreInicial, recordable, tipoDe, ultimaAbierta, type Importacion } from './importaciones.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
@@ -34,6 +36,7 @@ export function App() {
   const [progreso, setProgreso] = useState<Progreso | null>(null);
   // Se conserva al entrar en un chat y volver.
   const [filtro, setFiltro] = useState<Filtro>(SIN_FILTRO);
+  const [global, setGlobal] = useState<EstadoBusquedaGlobal | null>(null);
   const [error, setError] = useState<CodigoError | null>(null);
   const [nota, setNota] = useState<string | null>(null);
   const [exportando, setExportando] = useState<{ progreso: Progreso; control: AbortController } | null>(null);
@@ -88,6 +91,17 @@ export function App() {
     return { tipo: 'ficha', importacion, abierto, chat, ficha };
   };
 
+  /** Desde la lista de chats. Con `lector`, por el sitio del chat que se indica. */
+  const entrar = ({ importacion, abierto }: Extract<Vista, { tipo: 'chats' }>, chat: ResumenChat, lector?: Partial<SesionLector>) =>
+    trabajar(async (senal) => {
+      const ficha = await verChat(importacion, abierto, chat, senal);
+      if (lector) {
+        const clave = claveDe(importacion, chat.clave);
+        sesiones.current.set(clave, { ...(sesiones.current.get(clave) ?? SESION_INICIAL), vista: 'chat', lector: { ...LECTOR_INICIAL, ...lector } });
+      }
+      return ficha;
+    });
+
   const olvidarSesiones = (importacion: string) => {
     for (const clave of sesiones.current.keys()) {
       if (clave.startsWith(claveDe(importacion, ''))) sesiones.current.delete(clave);
@@ -103,6 +117,7 @@ export function App() {
       // El Worker ya tiene la nueva: si lo que sigue falla o se cancela, la vista anterior no vale.
       setVista({ tipo: 'inicio' });
       setFiltro(SIN_FILTRO);
+      setGlobal(null);
       anotarZips(elegido);
       const registrada = await importaciones.registrar(elegido, nombreInicial(abierto, elegido.archivos), id);
       if (registrada.otroContenido) olvidarSesiones(registrada.id);
@@ -200,6 +215,7 @@ export function App() {
   };
 
   const activa = vista.tipo === 'inicio' ? null : vista.importacion;
+  const importacion = lista.find((i) => i.id === activa);
 
   const encabezado = (nombre: string, detalle: string, accion?: ComponentChildren) =>
     vista.tipo !== 'inicio' && (
@@ -270,26 +286,38 @@ export function App() {
             <>
               {encabezado(t.exportacion, plural(t.chats, vista.abierto.chats.length))}
               <Avisos avisos={vista.abierto.avisos} />
+              <BusquedaGlobal
+                chats={vista.abierto.chats}
+                estado={global}
+                alCambiar={setGlobal}
+                alIr={(chat, posicion, busqueda) => entrar(vista, chat, { posicion, destacado: posicion, busqueda })}
+                alVerTodos={(chat, busqueda) => entrar(vista, chat, { busqueda })}
+                alFallar={setError}
+              />
               <SelectorChats
                 chats={vista.abierto.chats}
                 filtro={filtro}
                 alFiltrar={setFiltro}
-                alAbrir={(chat) => trabajar((senal) => verChat(vista.importacion, vista.abierto, chat, senal))}
+                alAbrir={(chat) => entrar(vista, chat)}
               />
             </>
           ) : (
             <Archivos
               key={claveDe(vista.importacion, vista.chat.clave)}
+              chat={vista.chat}
               ficha={vista.ficha}
               avisos={[...vista.abierto.avisos, ...vista.ficha.avisos]}
               inicial={
                 sesiones.current.get(claveDe(vista.importacion, vista.chat.clave)) ?? {
                   ...SESION_INICIAL,
-                  // Sin archivos que ver, lo útil es la ficha.
-                  vista: vista.ficha.estados.disponible ? 'todo' : 'ficha',
+                  // Sin archivos que ver, lo útil es la conversación.
+                  vista: vista.ficha.estados.disponible ? 'todo' : 'chat',
                 }
               }
               ocupados={zips.current}
+              marcadores={importacion?.marcadores?.[vista.chat.clave]}
+              seRecuerdan={recuerda === true && !!importacion && recordable(importacion)}
+              alMarcar={(id, si) => importaciones.marcarMensaje(vista.importacion, vista.chat.clave, id, si)}
               encabezado={(accion) => encabezado(nombreDeChat(vista.chat), t.tipos[vista.chat.tipo], accion)}
               alCambiar={(sesion) => sesiones.current.set(claveDe(vista.importacion, vista.chat.clave), sesion)}
               alFallar={setError}

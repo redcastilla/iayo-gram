@@ -31,6 +31,14 @@ export function rangoDeDias(primera: number, ultima: number): string {
 export const diaDe = ({ fecha, desfase }: { fecha: number | null; desfase: number | null }): string =>
   fecha === null ? '' : dia(fecha + (desfase ?? 0) * 60);
 
+const diaEntero = new Intl.DateTimeFormat(IDIOMA, { dateStyle: 'full', timeZone: 'UTC' });
+const horaCorta = new Intl.DateTimeFormat(IDIOMA, { timeStyle: 'short', timeZone: 'UTC' });
+const diaYHora = new Intl.DateTimeFormat(IDIOMA, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
+/** En hora local de la exportación, como `dia`. */
+export const diaLargo = (segundos: number): string => diaEntero.format(segundos * 1000);
+export const hora = (segundos: number): string => horaCorta.format(segundos * 1000);
+export const diaHora = (segundos: number): string => diaYHora.format(segundos * 1000);
+
 const UNIDADES = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
 
 export function tamano(bytes: number): string {

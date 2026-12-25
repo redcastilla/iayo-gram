@@ -1,6 +1,6 @@
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
 import type { CodigoError } from '../modelo/errores.ts';
-import type { FichaChat, Galeria, Mensaje, ResultadoAbrir } from '../modelo/tipos.ts';
+import type { FichaChat, Galeria, HallazgosChat, Mensaje, ResultadoAbrir, Situado } from '../modelo/tipos.ts';
 import type { EntradaZip, ResultadoZip } from './comprimir.ts';
 import type { Origen, Progreso } from './servicio.ts';
 
@@ -10,6 +10,12 @@ export interface Operaciones {
   cerrar: { datos: Record<never, never>; resultado: void };
   abrirChat: { datos: { clave: string }; resultado: FichaChat };
   mensajes: { datos: { clave: string; desde: number; hasta: number }; resultado: Mensaje[] };
+  porId: { datos: { clave: string; ids: number[] }; resultado: Situado[] };
+  en: { datos: { clave: string; posiciones: number[] }; resultado: Situado[] };
+  /** `dia`: días desde 1970, en la hora local de la exportación. */
+  posicionDeDia: { datos: { clave: string; dia: number }; resultado: number | null };
+  buscar: { datos: { clave: string; busqueda: string; persona: string | null }; resultado: number[] };
+  buscarEnTodo: { datos: { busqueda: string }; resultado: HallazgosChat[] };
   archivo: { datos: { ruta: string }; resultado: Blob };
   galeria: { datos: { clave: string }; resultado: Galeria };
   repetidos: { datos: { rutas: string[] }; resultado: string[][] };
