@@ -26,6 +26,10 @@ export const tipoDe = ({ manejador, archivos }: Importacion): 'carpeta' | 'archi
 
 export const recordable = (i: Importacion): i is Importacion & Recordada => i.manejador !== null;
 
+/** La que se retoma al recargar. Si no consta cuál se abrió la última, la importada más tarde. */
+export const ultimaAbierta = (lista: Importacion[]): Importacion | undefined =>
+  lista.find((i) => i.ultima) ?? lista.toSorted((a, b) => b.fecha - a.fecha)[0];
+
 /** Primero las fijadas, y dentro de cada grupo, en el orden elegido. */
 export const ordenadas = (lista: Importacion[]): Importacion[] =>
   lista.toSorted((a, b) => Number(b.fijada) - Number(a.fijada) || a.orden - b.orden);

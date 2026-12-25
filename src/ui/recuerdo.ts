@@ -15,6 +15,8 @@ export interface Recordada {
   fecha: number;
   /** Primer y último mensaje, si es de un solo chat, como en `FichaChat`. Falta en las guardadas antes de añadirlo. */
   periodo?: [primera: number, ultima: number] | undefined;
+  /** Si es la última que se abrió, para volver a ella al recargar. No se guarda cuándo. */
+  ultima?: boolean | undefined;
   /** Acceso a la carpeta o al ZIP. No contiene los archivos, y leerlos exige permiso. */
   manejador: FileSystemHandle;
 }
@@ -23,13 +25,14 @@ const BASE = 'iayo-gram';
 const ALMACEN = 'importaciones';
 
 /** Copia campo a campo, para que nunca se guarde algo añadido después por descuido. */
-const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, manejador }: Recordada): Recordada => ({
+const soloLoPrevisto = ({ id, nombre, orden, fijada, fecha, periodo, ultima, manejador }: Recordada): Recordada => ({
   id,
   nombre,
   orden,
   fijada,
   fecha,
   periodo,
+  ultima: ultima === true,
   manejador,
 });
 
@@ -101,17 +104,27 @@ export const leerRecordadas = (): Promise<Recordada[] | null> =>
 export const activarRecuerdo = (lista: Recordada[]): Promise<boolean> =>
   enOrden(() => escribir((almacen) => lista.forEach((r) => almacen.put(soloLoPrevisto(r))), true));
 
+/** Guarda la que se acaba de abrir, que pasa a ser la última, también respecto a lo abierto en otras pestañas. */
 export const recordar = (r: Recordada): Promise<boolean> =>
-  enOrden(() => escribir((almacen) => almacen.put(soloLoPrevisto(r))));
+  enOrden(() =>
+    escribir((almacen) => {
+      const guardadas = almacen.getAll();
+      guardadas.onsuccess = () => {
+        for (const otra of guardadas.result as Recordada[]) if (otra.ultima) almacen.put({ ...otra, ultima: false });
+        almacen.put(soloLoPrevisto({ ...r, ultima: true }));
+      };
+    }),
+  );
 
 /** Solo cambia las que siguen guardadas: no recupera una que se haya quitado en otra pestaña. */
 export const actualizarRecordadas = (cambiadas: Recordada[]): Promise<boolean> =>
   enOrden(() =>
     escribir((almacen) => {
       for (const r of cambiadas) {
-        const previa = almacen.getKey(r.id);
+        const previa = almacen.get(r.id);
         previa.onsuccess = () => {
-          if (previa.result !== undefined) almacen.put(soloLoPrevisto(r));
+          const guardada = previa.result as Recordada | undefined;
+          if (guardada) almacen.put(soloLoPrevisto({ ...r, ultima: guardada.ultima }));
         };
       }
     }),

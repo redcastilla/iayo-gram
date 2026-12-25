@@ -71,10 +71,12 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
       fijada: previa?.fijada ?? false,
       fecha: previa?.fecha ?? Date.now(),
       periodo: previa?.periodo,
+      ultima: true,
       manejador: manejador ?? previa?.manejador ?? null,
       archivos,
     };
-    poner(previa ? actual.current.map((i) => (i.id === nueva.id ? nueva : i)) : [nueva, ...actual.current]);
+    const otras = actual.current.map((i) => (i.id === nueva.id ? nueva : { ...i, ultima: false }));
+    poner(previa ? otras : [nueva, ...otras]);
     if (recordable(nueva)) void guardar(() => recordar(nueva));
     return { id: nueva.id, otroContenido: !!previa?.archivos && huella(previa.archivos) !== suya };
   }

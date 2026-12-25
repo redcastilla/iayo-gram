@@ -5,16 +5,22 @@ import { t } from '../../i18n/indice.ts';
 import type { Progreso } from '../../worker/servicio.ts';
 import type { EstadoRecuerdo } from '../estado-importaciones.ts';
 import { Icono } from '../iconos.tsx';
+import type { Importacion } from '../importaciones.ts';
 
 /** Atributo sin tipo en Preact: hace que el selector elija una carpeta. */
 const CARPETA = { webkitdirectory: true };
 
 export function ZonaCarga({
   recuerda,
+  pendiente,
+  alContinuar,
   alAbrir,
   alElegir,
 }: {
   recuerda: EstadoRecuerdo;
+  /** La última importación, si hace falta una pulsación para volver a leerla. */
+  pendiente: Importacion | undefined;
+  alContinuar: (i: Importacion) => void;
   alAbrir: (obtener: () => Promise<Elegido>) => void;
   /** Usa el selector que da acceso duradero, necesario para recordar lo elegido. */
   alElegir: (tipo: 'carpeta' | 'archivo') => void;
@@ -40,6 +46,17 @@ export function ZonaCarga({
         <h1 id="titulo-inicio">{t.inicio.titulo}</h1>
         <p>{t.inicio.texto}</p>
       </div>
+      {pendiente && (
+        <div class="panel continuar" data-prueba="continuar">
+          <button type="button" class="boton principal" aria-describedby="ayuda-continuar" title={pendiente.nombre} onClick={() => alContinuar(pendiente)}>
+            <Icono nombre="carpeta" />
+            <span class="cortado">{t.inicio.continuar.replace('{detalle}', () => pendiente.nombre)}</span>
+          </button>
+          <p id="ayuda-continuar" class="tenue">
+            {t.inicio.ayudaContinuar}
+          </p>
+        </div>
+      )}
       <div
         class={encima ? 'zona encima' : 'zona'}
         data-prueba="zona"

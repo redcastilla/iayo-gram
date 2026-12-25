@@ -9,6 +9,7 @@ export interface Elegido {
 }
 
 type ConPermiso = FileSystemHandle & {
+  queryPermission(opciones: { mode: 'read' }): Promise<PermissionState>;
   requestPermission(opciones: { mode: 'read' }): Promise<PermissionState>;
 };
 type ConSelectores = typeof globalThis & {
@@ -40,6 +41,13 @@ export async function leerElegidos(elegidos: FileSystemHandle[], senal?: AbortSi
   const archivos = (await Promise.all(elegidos.map((m) => archivosDe(m, senal)))).flat();
   return { archivos, manejador: elegidos.length === 1 ? elegidos[0]! : null };
 }
+
+/** Si ya se puede leer, sin preguntar nada. */
+export const tienePermiso = (manejador: FileSystemHandle): Promise<boolean> =>
+  (manejador as ConPermiso).queryPermission({ mode: 'read' }).then(
+    (permiso) => permiso === 'granted',
+    () => false,
+  );
 
 /** Vuelve a leer una importación recordada. El navegador puede preguntar si se le permite. */
 export async function releer(manejador: FileSystemHandle, senal?: AbortSignal): Promise<ArchivoSuelto[]> {

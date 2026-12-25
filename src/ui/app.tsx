@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { origenDe } from '../fuentes/entrada.ts';
-import { elegirEnDisco, leerElegidos, puedeRecordar, releer, type Elegido } from '../fuentes/manejadores.ts';
+import { elegirEnDisco, leerElegidos, puedeRecordar, releer, tienePermiso, type Elegido } from '../fuentes/manejadores.ts';
 import { plural, t } from '../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts';
@@ -18,7 +18,7 @@ import { useImportaciones } from './estado-importaciones.ts';
 import { prepararExportacion } from './exportar.ts';
 import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono } from './iconos.tsx';
-import { nombreInicial, recordable, tipoDe, type Importacion } from './importaciones.ts';
+import { nombreInicial, recordable, tipoDe, ultimaAbierta, type Importacion } from './importaciones.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
 type Vista =
@@ -43,6 +43,8 @@ export function App() {
   /** Nombres de los ZIP abiertos: ninguna descarga debe llamarse igual. */
   const zips = useRef(new Set<string>());
   const control = useRef<AbortController | null>(null);
+  /** Si ya se ha mirado, al cargar la página, si se puede retomar la última importación. */
+  const [retomada, setRetomada] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
 
   // Al cambiar de vista, el foco pasa al título para que el teclado y el lector de pantalla no se pierdan.
@@ -130,6 +132,22 @@ export function App() {
     archivos: archivos ?? (await releer(manejador!, senal)),
     manejador,
   });
+
+  const reabrir = (i: Importacion) => abrir((senal) => leer(i, senal), i.id);
+
+  // Al cargar la página, abre sola la última importación si el navegador aún deja leerla.
+  const { recuerda, lista } = importaciones;
+  useEffect(() => {
+    if (recuerda === null || retomada) return;
+    const retomar = async () => {
+      const ultima = recuerda === true ? ultimaAbierta(lista) : undefined;
+      // Mientras se comprueba, se ha podido empezar a abrir otra cosa.
+      if (ultima?.manejador && (await tienePermiso(ultima.manejador)) && !control.current) await reabrir(ultima);
+      setRetomada(true);
+    };
+    void retomar();
+  }, [recuerda]);
+  const pendiente = retomada && recuerda === true ? ultimaAbierta(lista) : undefined;
 
   const quitar = (i: Importacion) => {
     importaciones.quitar(i.id);
@@ -220,7 +238,7 @@ export function App() {
           activa={activa}
           ocupado={progreso !== null}
           alRecordar={alRecordar}
-          alAbrir={(i) => abrir((senal) => leer(i, senal), i.id)}
+          alAbrir={reabrir}
           alCambiar={importaciones.cambiar}
           alExportar={exportar}
           alReelegir={puedeRecordar() ? (i) => elegir(tipoDe(i), i.id) : null}
@@ -239,7 +257,14 @@ export function App() {
           {progreso ? (
             <BarraProgreso progreso={progreso} alCancelar={() => control.current?.abort()} />
           ) : vista.tipo === 'inicio' ? (
-            <ZonaCarga recuerda={importaciones.recuerda} alAbrir={abrir} alElegir={elegir} />
+            <ZonaCarga
+              recuerda={recuerda}
+              // Si ya se ha abierto en esta visita, basta con la lista.
+              pendiente={pendiente?.archivos ? undefined : pendiente}
+              alContinuar={reabrir}
+              alAbrir={abrir}
+              alElegir={elegir}
+            />
           ) : vista.tipo === 'chats' ? (
             <>
               {encabezado(t.exportacion, plural(t.chats, vista.abierto.chats.length))}

@@ -71,6 +71,28 @@ async function permitir(app: Page, ruta: string) {
   await app.evaluate(async () => void (await (window as unknown as { permiso: Promise<unknown> }).permiso));
 }
 
+/** Desde la próxima carga, el navegador contesta esto al consultar o pedir permiso, en vez de lo que diría él. */
+const responder = (app: Page, consulta: PermissionState, peticion?: PermissionState) =>
+  app.addInitScript(
+    ([consulta, peticion]) => {
+      const p = FileSystemHandle.prototype as unknown as Record<string, unknown>;
+      p['queryPermission'] = async () => consulta;
+      Object.assign(window, { original: p['requestPermission'] });
+      if (peticion) p['requestPermission'] = async () => peticion;
+    },
+    [consulta, peticion] as const,
+  );
+
+/**
+ * El permiso suele aguantar una recarga, pero el navegador puede retirarlo si termina de cerrar la página
+ * anterior antes de tiempo. Con otra pestaña que también lo usa, lo mantiene siempre.
+ */
+async function mantenerPermiso(app: Page, titulo: string) {
+  const otraPestana = await app.context().newPage();
+  await otraPestana.goto(APP);
+  await expect(dato(otraPestana, 'titulo')).toHaveText(titulo);
+}
+
 test('con la casilla desactivada no se guarda nada', async ({ app }, info) => {
   // Además de mirar el resultado, comprueba que ni siquiera lo intenta.
   await app.addInitScript(() => {
@@ -115,6 +137,8 @@ test('con la casilla desactivada no se guarda nada', async ({ app }, info) => {
   await app.reload();
   await expect(casilla(app)).toBeEnabled();
   await expect(nombres(app)).toHaveCount(0);
+  await expect(dato(app, 'zona')).toBeVisible();
+  await expect(dato(app, 'continuar')).toHaveCount(0);
   await expect(dato(app, 'importaciones')).toContainText('Aquí aparecerán');
 });
 
@@ -166,9 +190,10 @@ test('con la casilla activada recuerda la lista, y al desactivarla lo borra todo
   // Exactamente estos campos: nada de mensajes, participantes ni adjuntos.
   const { bases, registros, otros } = await guardado(app);
   expect({ bases, otros }).toEqual({ bases: ['iayo-gram'], otros: 0 });
-  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden', 'periodo']));
+  expect(registros.map((r) => Object.keys(r).sort())).toEqual(Array(2).fill(['fecha', 'fijada', 'id', 'manejador', 'nombre', 'orden', 'periodo', 'ultima']));
   expect(registros.map((r) => `${r['nombre']}: ${r['manejador']}`).sort()).toEqual(['Monte sintético: monte.zip', 'Vacaciones: playa']);
 
+  await responder(app, 'prompt');
   await app.reload();
   await expect(casilla(app)).toBeChecked();
   await expect(nombres(app)).toHaveText(['Vacaciones', 'Monte sintético']);
@@ -197,14 +222,11 @@ test('explica la falta de permiso y las carpetas movidas, y deja elegirlas otra 
   await marcar(app, true);
   await soltar(app, playa);
   await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await responder(app, 'denied', 'denied');
   await app.reload();
-  await app.evaluate(() => {
-    const p = FileSystemHandle.prototype as unknown as { requestPermission: unknown };
-    Object.assign(window, { original: p.requestPermission });
-    p.requestPermission = async () => 'denied';
-  });
-  await abrirDe(app, 'Playa');
+  await dato(app, 'continuar').getByRole('button').click();
   await expect(dato(app, 'error')).toContainText('no tiene permiso para leer');
+  await expect(dato(app, 'continuar')).toBeVisible();
   await app.evaluate(() => {
     const p = FileSystemHandle.prototype as unknown as { requestPermission: unknown };
     p.requestPermission = (window as unknown as { original: unknown }).original;
@@ -221,6 +243,86 @@ test('explica la falta de permiso y las carpetas movidas, y deja elegirlas otra 
   await opcion(app, 'Playa sintética', 'Volver a elegir');
   await expect(app.locator('.tarjeta')).toHaveCount(2);
   expect((await guardado(app)).registros.map((r) => r['manejador'])).toEqual(['playa-movida']);
+});
+
+test('al recargar abre sola la última que se abrió', async ({ app, context }, info) => {
+  await marcar(app, true);
+  await soltar(app, crearCarpeta(info.outputPath('playa'), PLAYA));
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await otra(app);
+  await soltar(app, await crearZip(info.outputPath('monte.zip'), MONTE));
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  await mantenerPermiso(app, 'Monte sintético');
+  await app.reload();
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  await expect(app.locator('.tarjeta')).toHaveCount(1);
+
+  // Cuenta la última abierta, no la última importada, y solo hay una.
+  await abrirDe(app, 'Playa');
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await opcion(app, 'Monte sintético', 'Fijar arriba');
+  const ultimas = async () => (await guardado(app)).registros.filter((r) => r['ultima']).map((r) => r['nombre']);
+  await expect.poll(ultimas).toEqual(['Playa sintética']);
+  await app.reload();
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await expect(app.locator('.importacion.activa')).toContainText('Playa sintética');
+  await expect(app.locator('.tarjeta')).toHaveCount(2);
+
+  // Lo que se cambie aquí no altera cuál fue la última en otra pestaña.
+  const pestana = await context.newPage();
+  await pestana.goto(APP);
+  await expect(dato(pestana, 'titulo')).toHaveText('Playa sintética');
+  await abrirDe(pestana, 'Monte');
+  await expect(dato(pestana, 'titulo')).toHaveText('Monte sintético');
+  await opcion(app, 'Playa sintética', 'Fijar arriba');
+  await expect.poll(async () => (await guardado(app)).registros.every((r) => r['fijada'])).toBe(true);
+  expect(await ultimas()).toEqual(['Monte sintético']);
+  await pestana.close();
+
+  // Sin la última, queda la importada más tarde.
+  await opcion(app, 'Monte sintético', 'Quitar de la lista');
+  await expect.poll(async () => (await guardado(app)).registros.length).toBe(1);
+  await app.reload();
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+});
+
+test('sin permiso, al recargar ofrece continuar con la última', async ({ app }, info) => {
+  const nombre = 'Playa sintética con un nombre muy largo que no cabe en un teléfono';
+  const playa = crearCarpeta(info.outputPath('playa'), exportacion(nombre, { 'photos/a.jpg': 'uno' }));
+  await marcar(app, true);
+  await soltar(app, playa);
+  await expect(dato(app, 'titulo')).toHaveText(nombre);
+  await responder(app, 'prompt');
+  await app.setViewportSize({ width: 360, height: 740 });
+  await app.reload();
+  const continuar = app.getByRole('button', { name: `Continuar con «${nombre}»` });
+  await expect(continuar).toBeVisible();
+  await expect(continuar).toHaveAccessibleDescription(/puede pedirte permiso/);
+  await expect(dato(app, 'zona')).toBeVisible();
+  expect(await app.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await permitir(app, playa);
+  await continuar.click();
+  await expect(dato(app, 'titulo')).toHaveText(nombre);
+  // Ya abierta en esta visita, el botón sobra.
+  await otra(app);
+  await expect(dato(app, 'zona')).toBeVisible();
+  await expect(continuar).toHaveCount(0);
+});
+
+test('si la última se ha movido, lo explica y deja la página lista', async ({ app }, info) => {
+  const playa = crearCarpeta(info.outputPath('playa'), {
+    'result.json': aJson(chat([mensaje(1, { file: 'files/a.txt' })], { name: 'Playa sintética' })),
+    'files/a.txt': 'uno',
+  });
+  await marcar(app, true);
+  await soltar(app, playa);
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await mantenerPermiso(app, 'Playa sintética');
+  renameSync(playa, info.outputPath('playa-movida'));
+  await app.reload();
+  await expect(dato(app, 'error')).toContainText('No se encuentra la carpeta o el ZIP');
+  await expect(dato(app, 'zona')).toBeVisible();
+  await expect(casilla(app)).toBeChecked();
 });
 
 test('exporta los adjuntos sin entrar ni cambiar lo que se está viendo', async ({ app }, info) => {
@@ -287,5 +389,7 @@ test('la lista sobrevive a cerrar el navegador', async ({}, info) => {
   const despues = await abrir();
   await expect(casilla(despues.page)).toBeChecked();
   await expect(nombres(despues.page)).toHaveText(['Playa sintética']);
+  // Al cerrar el navegador se pierde el permiso: hace falta una pulsación.
+  await expect(despues.page.getByRole('button', { name: 'Continuar con «Playa sintética»' })).toBeVisible();
   await despues.contexto.close();
 });
