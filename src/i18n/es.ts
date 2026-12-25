@@ -20,6 +20,18 @@ export const es = {
     archivo: 'Seleccionar ZIP o archivos',
     ayuda: 'Elige la carpeta que contiene «result.json» o «messages.html». Si abres solo esos archivos, verás el chat sin adjuntos.',
   },
+  guia: {
+    titulo: 'Cómo exportar desde Telegram',
+    pasos: [
+      ['Usa Telegram Desktop (desde el móvil no se puede).'],
+      [
+        'Un chat: menú del chat (tres puntos) > Exportar historial del chat.',
+        'Toda la cuenta: Ajustes > Avanzado > Exportar datos de Telegram.',
+      ],
+      ['Marca los tipos de archivo que quieras y sube el límite de tamaño, que de serie es de 8 MB.'],
+      ['Elige formato JSON (recomendado) o HTML, exporta y arrastra aquí la carpeta.'],
+    ],
+  },
   /** En la pantalla de inicio, según la casilla. */
   recuerdo: {
     desactivado: 'La aplicación no recuerda tus importaciones: al cerrar o recargar la página, la lista se vacía. Si quieres conservarla, activa la casilla «Recordar mis importaciones en este navegador».',

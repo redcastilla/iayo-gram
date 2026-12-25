@@ -12,12 +12,15 @@ const CARPETA = { webkitdirectory: true };
 
 export function ZonaCarga({
   recuerda,
+  conImportaciones,
   pendiente,
   alContinuar,
   alAbrir,
   alElegir,
 }: {
   recuerda: EstadoRecuerdo;
+  /** Quien ya ha importado algo no necesita la guía a la vista. */
+  conImportaciones: boolean;
   /** La última importación, si hace falta una pulsación para volver a leerla. */
   pendiente: Importacion | undefined;
   alContinuar: (i: Importacion) => void;
@@ -91,10 +94,6 @@ export function ZonaCarga({
           </button>
         </div>
         <p class="tenue">{t.inicio.ayuda}</p>
-        <p class="no-recuerda" data-prueba="recuerdo">
-          <Icono nombre="informacion" />
-          {t.recuerdo[recuerda === 'no-disponible' ? 'noDisponible' : recuerda ? 'activado' : 'desactivado']}
-        </p>
         <input ref={carpeta} data-prueba="carpeta" type="file" hidden {...CARPETA} onChange={alCambiar} />
         <input
           ref={archivo}
@@ -106,6 +105,26 @@ export function ZonaCarga({
           onChange={alCambiar}
         />
       </div>
+      <p class="no-recuerda" data-prueba="recuerdo">
+        <Icono nombre="informacion" />
+        {t.recuerdo[recuerda === 'no-disponible' ? 'noDisponible' : recuerda ? 'activado' : 'desactivado']}
+      </p>
+      <details class="panel guia" open={!conImportaciones} data-prueba="guia">
+        <summary>
+          <Icono nombre="informacion" />
+          <h2>{t.guia.titulo}</h2>
+          <Icono nombre="siguiente" />
+        </summary>
+        <ol>
+          {t.guia.pasos.map((frases, i) => (
+            <li key={i}>
+              {frases.map((frase) => (
+                <p key={frase}>{frase}</p>
+              ))}
+            </li>
+          ))}
+        </ol>
+      </details>
       <TodoEnLocal />
     </section>
   );

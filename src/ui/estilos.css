@@ -87,9 +87,17 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
 .zona.encima { background: var(--azul-suave); border-style: solid; }
 .zona h2 { font-size: 1.5rem; }
 .zona .tenue { max-width: 34rem; }
-.no-recuerda { max-width: 40rem; display: flex; align-items: center; gap: .5rem; padding: .5rem .9rem; border-radius: .75rem; background: var(--azul-suave); text-align: left; }
+.no-recuerda { margin-top: 1rem; display: flex; align-items: center; gap: .6rem; padding: .6rem 1rem; border-radius: .75rem; background: var(--azul-suave); text-align: left; }
 .no-recuerda .icono { color: var(--azul); }
 .zona-icono { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 1.25rem; background: var(--azul-suave); color: var(--azul); font-size: 2rem; }
+.guia { margin-top: 1.25rem; }
+.guia summary { display: flex; align-items: center; gap: .75rem; cursor: pointer; list-style: none; border-radius: .5rem; }
+.guia summary::-webkit-details-marker { display: none; }
+.guia summary .icono { color: var(--azul); }
+.guia summary .icono:last-child { margin-left: auto; transform: rotate(90deg); }
+.guia[open] summary .icono:last-child { transform: rotate(-90deg); }
+.guia ol { margin: .85rem 0 0; padding-left: 1.5rem; display: grid; gap: .5rem; line-height: 1.5; }
+.guia li::marker { color: var(--azul); font-weight: 700; }
 .acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 
 .boton { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 2.75rem; padding: .6rem 1.15rem; border: 1px solid var(--azul); border-radius: .75rem; background: var(--superficie); color: var(--azul); font-weight: 600; }
@@ -290,6 +298,24 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 .visor-sin-vista .icono { font-size: 3rem; color: var(--texto-tenue); }
 .marcar { display: inline-flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 .5rem; font-weight: 600; }
 
+/* La zona de carga debe verse entera sin desplazarse, también en portátiles bajos y en móviles. */
+@media (max-height: 800px), (max-width: 480px) {
+  .intro { margin-bottom: 1rem; }
+  .intro p { margin-top: .25rem; font-size: 1rem; }
+  .zona { padding: 1.25rem 1rem; gap: .85rem; }
+  .zona h2 { font-size: 1.3rem; }
+  .zona-icono { width: 3.5rem; height: 3.5rem; font-size: 1.4rem; }
+}
+@media (max-width: 480px) {
+  .cabecera { padding: .5rem 1.25rem; }
+  .cabecera .subtitulo { display: none; }
+  .marca { font-size: 1.4rem; }
+  .marca img { height: 2.2rem; margin-bottom: -.6rem; }
+  .disposicion { padding-top: .85rem; gap: .85rem; }
+  .intro p, .zona-icono { display: none; }
+  .continuar { padding: .75rem; }
+  .continuar .tenue { font-size: .9rem; }
+}
 @media (max-width: 900px) {
   /* El panel pasa a ser un desplegable encima del contenido. */
   .disposicion { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

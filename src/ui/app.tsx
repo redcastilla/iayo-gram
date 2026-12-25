@@ -259,6 +259,7 @@ export function App() {
           ) : vista.tipo === 'inicio' ? (
             <ZonaCarga
               recuerda={recuerda}
+              conImportaciones={lista.length > 0}
               // Si ya se ha abierto en esta visita, basta con la lista.
               pendiente={pendiente?.archivos ? undefined : pendiente}
               alContinuar={reabrir}
