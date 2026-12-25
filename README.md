@@ -8,13 +8,15 @@ cuenta completa (carpeta, ZIP o archivos sueltos). Si puedes elegir, exporta en
 JSON: el HTML trae menos datos.
 
 - **Importaciones** en un panel lateral: cambia de una a otra, ponles nombre, ordénalas, fíjalas y exporta sus
-  adjuntos sin entrar en ellas.
+  adjuntos o sus conversaciones sin entrar en ellas.
 - **Ficha** de cada chat: participantes, fechas, mensajes y adjuntos.
 - **Galería** por categorías, con búsqueda, visor de fotos, vídeo y audio, pegatinas animadas, enlaces y lista de
   archivos que faltan con su motivo. Los archivos con contenido idéntico comparten tarjeta.
 - **Lector del chat**: mensajes con su formato, respuestas, reenvíos, reacciones, encuestas y archivos. Tiene
   búsqueda, filtro por participante, salto a una fecha y marcadores. Aguanta más de 100.000 mensajes.
 - **Búsqueda en todos los chats** de una cuenta completa.
+- **Exportar conversaciones** a HTML, PDF, TXT y CSV: enteras, los resultados de una búsqueda, los marcadores o un
+  intervalo de fechas, con fotos o sin ellas.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
 - **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
   tu exportación.
@@ -38,6 +40,21 @@ JSON: el HTML trae menos datos.
   exportaciones no se tocan. Ninguna página puede volver a leer lo borrado, pero el navegador puede tardar en
   eliminar los restos de sus archivos internos.
 - Firefox no ofrece el acceso necesario, así que allí la casilla no aparece.
+
+## Conversaciones exportadas
+
+- **HTML**: un archivo que se abre en cualquier navegador, sin scripts ni conexión, con las fotos dentro (reducidas a
+  1.280 píxeles). Los textos ocultos aparecen plegados.
+- **PDF**: en A4, con texto que se puede seleccionar, copiar y buscar, también los emojis y otros alfabetos.
+- **TXT**: solo texto.
+- **CSV**: una fila por mensaje, en UTF-8 con BOM y separado por punto y coma, para abrirlo con Excel en español. Un
+  texto que Excel tomaría por una fórmula lleva un apóstrofo delante.
+
+En PDF, TXT y CSV, los textos ocultos se escriben con la marca «Oculto». HTML y PDF se dividen en partes de 5.000
+mensajes, o menos si hay muchas fotos. Las fotos de la papelera no se incluyen. En Windows, las banderas se ven en el
+PDF como dos letras, porque el sistema no trae su dibujo.
+
+Los documentos contienen tus mensajes sin cifrar: guárdalos y compártelos con el mismo cuidado que el chat.
 
 ## Descargas grandes
 
