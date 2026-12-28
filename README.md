@@ -15,6 +15,9 @@ JSON: el HTML trae menos datos.
 - **Lector del chat**: mensajes con su formato, respuestas, reenvíos, reacciones, encuestas y archivos. Tiene
   búsqueda, filtro por participante, salto a una fecha y marcadores. Aguanta más de 100.000 mensajes.
 - **Búsqueda en todos los chats** de una cuenta completa.
+- **Análisis** de cada chat, entero o entre fechas: evolución, mapa de calor, picos de actividad, comparación de
+  periodos, participación, palabras y emojis, adjuntos, reacciones, mensajes más respondidos, reenvíos y dominios.
+  Cada cifra lleva a sus mensajes y cada apartado se descarga en CSV.
 - **Exportar conversaciones** a HTML, PDF, TXT y CSV: enteras, los resultados de una búsqueda, los marcadores o un
   intervalo de fechas, con fotos o sin ellas.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
@@ -40,6 +43,16 @@ JSON: el HTML trae menos datos.
   exportaciones no se tocan. Ninguna página puede volver a leer lo borrado, pero el navegador puede tardar en
   eliminar los restos de sus archivos internos.
 - Firefox no ofrece el acceso necesario, así que allí la casilla no aparece.
+
+## Cómo se cuenta en el análisis
+
+- Los avisos de servicio no se cuentan. Los mensajes sin fecha cuentan en el total, pero no en los gráficos por tiempo.
+- Un reenvío cuenta como mensaje de quien lo envía, pero sus palabras no.
+- En las palabras no entran las direcciones web, los dominios, los correos ni los textos ocultos. Las más comunes de
+  siete idiomas (español, catalán, inglés, francés, alemán, italiano y portugués) se ocultan si no marcas la casilla.
+- Puedes ocultar a mano otras palabras y volver a mostrarlas. Esa lista no se guarda en el navegador.
+- Las horas son las de la exportación. «Últimos 30 días» y «Último año» se cuentan desde el último mensaje del chat.
+- De los dominios solo se cuentan las veces: la aplicación no visita ninguna dirección.
 
 ## Conversaciones exportadas
 
