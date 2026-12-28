@@ -1,3 +1,4 @@
+import type { Ajustes, Analisis, Condiciones, Seccion } from '../analisis/tipos.ts';
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
 import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
 import type { CodigoError } from '../modelo/errores.ts';
@@ -17,6 +18,10 @@ export interface Operaciones {
   posicionDeDia: { datos: { clave: string; dia: number }; resultado: number | null };
   buscar: { datos: { clave: string; busqueda: string; persona: string | null }; resultado: number[] };
   buscarEnTodo: { datos: { busqueda: string }; resultado: HallazgosChat[] };
+  analizar: { datos: { clave: string; ajustes: Ajustes }; resultado: Analisis };
+  posicionesDe: { datos: { clave: string; condiciones: Condiciones }; resultado: number[] };
+  /** Un apartado del análisis, en CSV. */
+  cifras: { datos: { clave: string; seccion: Seccion; ajustes: Ajustes }; resultado: Blob };
   archivo: { datos: { ruta: string }; resultado: Blob };
   galeria: { datos: { clave: string }; resultado: Galeria };
   repetidos: { datos: { rutas: string[] }; resultado: string[][] };

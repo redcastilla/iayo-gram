@@ -1,3 +1,7 @@
+import { analizar, posicionesDe } from '../analisis/calculo.ts';
+import { cifrasEnCsv } from '../analisis/csv.ts';
+import type { Indice } from '../analisis/indice.ts';
+import type { Ajustes, Analisis, Condiciones, Seccion } from '../analisis/tipos.ts';
 import { coleccionDeArchivos, type ArchivoSuelto, type Coleccion } from '../fuentes/coleccion.ts';
 import { carpetaDe, nombreDe, unirRuta } from '../fuentes/rutas.ts';
 import { coleccionDeZip } from '../fuentes/zip.ts';
@@ -30,7 +34,7 @@ import { buscarRepetidos } from './repetidos.ts';
 
 export type Origen = { tipo: 'archivos'; archivos: ArchivoSuelto[] } | { tipo: 'zip'; zip: File };
 
-export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo' | 'exportando';
+export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo' | 'exportando' | 'analizando';
 export interface Progreso {
   fase: Fase;
   hechos: number;
@@ -227,6 +231,26 @@ export class Servicio {
       senal,
       alProgresar: (hechos, total) => alProgresar?.({ fase: 'buscando', hechos, total }),
     });
+  }
+
+  private async indice(clave: string, { senal, alProgresar }: Opciones): Promise<Indice> {
+    return (await this.almacen(clave, { senal, alProgresar })).indiceDeAnalisis({
+      senal,
+      alProgresar: (hechos, total) => alProgresar?.({ fase: 'analizando', hechos, total }),
+    });
+  }
+
+  async analizar(clave: string, ajustes: Ajustes, opciones: Opciones = {}): Promise<Analisis> {
+    return analizar(await this.indice(clave, opciones), ajustes);
+  }
+
+  /** Mensajes que hay detrás de una cifra del análisis. */
+  async posicionesDe(clave: string, condiciones: Condiciones, opciones: Opciones = {}): Promise<number[]> {
+    return posicionesDe(await this.indice(clave, opciones), condiciones);
+  }
+
+  async cifras(clave: string, seccion: Seccion, ajustes: Ajustes, opciones: Opciones = {}): Promise<Blob> {
+    return cifrasEnCsv(await this.indice(clave, opciones), seccion, ajustes);
   }
 
   /** Busca en todos los chats sin abrirlos: no cambia el que se está viendo. */

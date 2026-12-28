@@ -43,6 +43,12 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
       return servicio.buscar(p.datos.clave, p.datos.busqueda, p.datos.persona, opciones);
     case 'buscarEnTodo':
       return servicio.buscarEnTodo(p.datos.busqueda, opciones);
+    case 'analizar':
+      return servicio.analizar(p.datos.clave, p.datos.ajustes, opciones);
+    case 'posicionesDe':
+      return servicio.posicionesDe(p.datos.clave, p.datos.condiciones, opciones);
+    case 'cifras':
+      return servicio.cifras(p.datos.clave, p.datos.seccion, p.datos.ajustes, opciones);
     case 'archivo':
       return servicio.archivo(p.datos.ruta, opciones);
     case 'galeria':

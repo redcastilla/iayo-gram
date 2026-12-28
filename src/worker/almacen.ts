@@ -1,3 +1,4 @@
+import { Indice } from '../analisis/indice.ts';
 import { nombreDe } from '../fuentes/rutas.ts';
 import { enlaceDe } from '../modelo/enlaces.ts';
 import { comprobarCancelacion } from '../modelo/errores.ts';
@@ -68,6 +69,7 @@ export class AlmacenChat {
   private readonly dias: { dia: number; posicion: number }[] = [];
   private readonly buscables = new Map<number, Buscable[]>();
   private caracteres = 0;
+  private indice: Indice | null = null;
 
   private constructor(fuente: FuentePaginas) {
     this.fuente = fuente;
@@ -239,6 +241,22 @@ export class AlmacenChat {
       opciones.alProgresar?.(p + 1, this.fuente.paginas);
     }
     return salida;
+  }
+
+  /** Lee el chat la primera vez; después, analizarlo es inmediato. */
+  async indiceDeAnalisis(
+    opciones: { senal?: AbortSignal | undefined; alProgresar?: ((hechos: number, total: number) => void) | undefined } = {},
+  ): Promise<Indice> {
+    if (this.indice) return this.indice;
+    const indice = new Indice();
+    for (let p = 0; p < this.fuente.paginas; p++) {
+      comprobarCancelacion(opciones.senal);
+      const inicio = this.inicios[p]!;
+      const { mensajes } = await (this.cache.get(p) ?? this.fuente.leer(p));
+      mensajes.forEach((m, i) => indice.anotar(m, inicio + i));
+      opciones.alProgresar?.(p + 1, this.fuente.paginas);
+    }
+    return (this.indice = indice.terminar());
   }
 
   private async textos(p: number): Promise<Buscable[]> {

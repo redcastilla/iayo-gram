@@ -75,7 +75,8 @@ const FORMULA = /^[\s\u0000-\u001f]*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/;
 /** Una celda. Con un apóstrofo delante, Excel la trata como texto. */
 export function celda(valor: string | number | null): string {
   if (valor === null || valor === '') return '';
-  if (typeof valor === 'number') return String(valor);
+  // Con punto, Excel en español tomaría «12.5» por una fecha.
+  if (typeof valor === 'number') return String(valor).replace('.', ',');
   const seguro = FORMULA.test(valor) ? `'${valor}` : valor;
   return /[";\r\n']/.test(seguro) || seguro !== seguro.trim() ? `"${seguro.replaceAll('"', '""')}"` : seguro;
 }
@@ -87,11 +88,19 @@ const zona = (desfase: number): string => {
 };
 const enIso = (local: number): string => new Date(local * 1000).toISOString();
 
-/** Una fila por mensaje, separada por punto y coma como espera Excel en español. */
-export function escritorCsv(): Escritor {
+/** Filas separadas por punto y coma, como espera Excel en español. */
+export function crearCsv() {
   const salida = crearAcumulador('text/csv;charset=utf-8');
-  const fila = (valores: (string | number | null)[]) => salida.anadir(`${valores.map(celda).join(';')}${FIN}`);
   salida.anadir(BOM);
+  return {
+    fila: (valores: (string | number | null)[]) => salida.anadir(`${valores.map(celda).join(';')}${FIN}`),
+    cerrar: () => salida.cerrar(),
+  };
+}
+
+/** Una fila por mensaje. */
+export function escritorCsv(): Escritor {
+  const { fila, cerrar } = crearCsv();
   fila(t.documento.columnas);
   return {
     anadir({ m, local, autor, frase, respuesta, reenvio, adjuntos, especiales, reacciones }) {
@@ -112,6 +121,6 @@ export function escritorCsv(): Escritor {
         reacciones,
       ]);
     },
-    cerrar: () => salida.cerrar(),
+    cerrar,
   };
 }
