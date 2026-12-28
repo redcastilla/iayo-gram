@@ -51,6 +51,15 @@ const ALTO_PIE = 24;
 const INTERLINEA = 1.38;
 const COLOR = '#34394c';
 
+const RELLENO = 3;
+const LINEA_TABLA = '#d8d3c7';
+const FONDO_ENCABEZADO = '#004d98';
+
+export interface Columna {
+  titulo: string;
+  ancho: number;
+}
+
 interface Glifo {
   fuente: number;
   codigo: number;
@@ -130,8 +139,12 @@ export class Pdf {
   private readonly laminas: Dibujo[] = [];
   private readonly dibujar: Dibujar;
 
-  constructor(dibujar: Dibujar) {
+  private readonly ancho: number;
+  private readonly alto: number;
+
+  constructor(dibujar: Dibujar, { apaisado = false } = {}) {
     this.dibujar = dibujar;
+    [this.ancho, this.alto] = apaisado ? [ALTO, ANCHO] : [ANCHO, ALTO];
     this.escribir('%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n');
   }
 
@@ -170,7 +183,7 @@ export class Pdf {
   }
 
   private get fondo(): number {
-    return ALTO - MARGEN - ALTO_PIE;
+    return this.alto - MARGEN - ALTO_PIE;
   }
 
   /** Pasa de página si no cabe. */
@@ -184,13 +197,13 @@ export class Pdf {
 
   /** Raya de lado a lado. */
   raya(color: string): void {
-    this.ordenes.push(`${rgb(color)} RG .7 w ${MARGEN} ${n(ALTO - this.y)} m ${ANCHO - MARGEN} ${n(ALTO - this.y)} l S`);
+    this.ordenes.push(`${rgb(color)} RG .7 w ${MARGEN} ${n(this.alto - this.y)} m ${this.ancho - MARGEN} ${n(this.alto - this.y)} l S`);
     this.y += 6;
   }
 
   parrafo(trozos: Trozo[], { tam = 10.5, sangria = 0, antes = 0, centrado = false, mantener = 0 }: Parrafo = {}): void {
     const alto = tam * INTERLINEA;
-    const maximo = ANCHO - 2 * MARGEN - sangria;
+    const maximo = this.ancho - 2 * MARGEN - sangria;
     this.espacio(antes);
     this.asegurar(alto + mantener);
     for (const linea of partirEnLineas(this.palabras(trozos), maximo / tam)) {
@@ -213,7 +226,57 @@ export class Pdf {
     const { extra, enlaces } = this.paginas[pagina]!;
     const [linea] = partirEnLineas(this.palabras(trozos), Infinity);
     const ocupa = linea!.reduce((s, p) => s + p.ancho, 0) * tam;
-    this.linea(linea!, tam, aLaDerecha ? ANCHO - MARGEN - ocupa : MARGEN, ANCHO - 2 * MARGEN, false, y, extra, enlaces);
+    this.linea(linea!, tam, aLaDerecha ? this.ancho - MARGEN - ocupa : MARGEN, this.ancho - 2 * MARGEN, false, y, extra, enlaces);
+  }
+
+  /**
+   * Empieza una tabla y devuelve cómo añadirle filas. El encabezado se repite en cada página.
+   * @param columnas Su ancho es proporcional: entre todas ocupan la página.
+   */
+  tabla(columnas: Columna[], { tam = 8, encabezado = true }: { tam?: number; encabezado?: boolean } = {}): (celdas: Trozo[][]) => void {
+    const alto = tam * INTERLINEA;
+    const suma = columnas.reduce((s, c) => s + c.ancho, 0);
+    const anchos = columnas.map((c) => (c.ancho / suma) * (this.ancho - 2 * MARGEN));
+    const repartir = (celdas: Trozo[][]) => celdas.map((trozos, i) => partirEnLineas(this.palabras(trozos), (anchos[i]! - 2 * RELLENO) / tam));
+    const pintar = (lineas: Pieza[][][], desde: number, cuantas: number, fondo?: string) => {
+      const total = cuantas * alto + 2 * RELLENO;
+      if (fondo) this.ordenes.push(`${rgb(fondo)} rg ${MARGEN} ${n(this.alto - this.y - total)} ${n(this.ancho - 2 * MARGEN)} ${n(total)} re f`);
+      let x = MARGEN;
+      lineas.forEach((suyas, i) => {
+        suyas.slice(desde, desde + cuantas).forEach((linea, k) => {
+          this.linea(linea, tam, x + RELLENO, anchos[i]! - 2 * RELLENO, false, this.y + RELLENO + k * alto, this.ordenes, this.enlaces);
+        });
+        x += anchos[i]!;
+      });
+      this.y += total;
+      this.ordenes.push(`${rgb(LINEA_TABLA)} RG .5 w ${MARGEN} ${n(this.alto - this.y)} m ${n(this.ancho - MARGEN)} ${n(this.alto - this.y)} l S`);
+    };
+    const titulos = encabezado ? repartir(columnas.map((c) => [{ texto: c.titulo, fuente: 'negrita', color: '#ffffff' }])) : null;
+    const encabezar = () => titulos && pintar(titulos, 0, Math.max(...titulos.map((l) => l.length)), FONDO_ENCABEZADO);
+    const caben = () => Math.floor((this.fondo - this.y - 2 * RELLENO) / alto);
+    const porPagina = Math.floor((this.fondo - MARGEN - 4 * RELLENO) / alto) - 2;
+    let empezada = false;
+    return (celdas) => {
+      const lineas = repartir(celdas);
+      const total = Math.max(...lineas.map((l) => l.length));
+      if (!empezada) {
+        // El encabezado no se queda solo al final de una página.
+        this.asegurar(alto * (Math.min(total, 3) + 2) + 4 * RELLENO);
+        encabezar();
+        empezada = true;
+      }
+      for (let hechas = 0; hechas < total; ) {
+        const faltan = total - hechas;
+        // Una fila solo se parte si es larga: así no se separa un mensaje corto en dos páginas.
+        if (caben() < faltan && (caben() < 3 || faltan < porPagina / 3)) {
+          this.terminarPagina();
+          encabezar();
+        }
+        const ahora = Math.max(1, Math.min(faltan, caben()));
+        pintar(lineas, hechas, ahora);
+        hechas += ahora;
+      }
+    };
   }
 
   /** @param clave Una misma foto solo se guarda una vez. */
@@ -224,11 +287,11 @@ export class Pdf {
       this.objeto(id, `<< /Type /XObject /Subtype /Image /Width ${ancho} /Height ${alto} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode >>`, jpeg);
     }
     // A 96 píxeles por pulgada, una foto pequeña no se agranda.
-    const escala = Math.min(0.75, (ANCHO - 2 * MARGEN - sangria) / ancho, maximoAlto / alto);
+    const escala = Math.min(0.75, (this.ancho - 2 * MARGEN - sangria) / ancho, maximoAlto / alto);
     const [w, h] = [ancho * escala, alto * escala];
     this.espacio(3);
     this.asegurar(h + 4);
-    this.ordenes.push(`q ${n(w)} 0 0 ${n(h)} ${n(MARGEN + sangria)} ${n(ALTO - this.y - h)} cm /X${id} Do Q`);
+    this.ordenes.push(`q ${n(w)} 0 0 ${n(h)} ${n(MARGEN + sangria)} ${n(this.alto - this.y - h)} cm /X${id} Do Q`);
     this.y += h + 4;
   }
 
@@ -241,7 +304,7 @@ export class Pdf {
       const fuerte = /\p{L}/u.exec(texto);
       if (fuerte && DERECHA_A_IZQUIERDA.test(fuerte[0]) && !centrado) x += maximo - ancho * tam;
       if (centrado) x += (maximo - ancho * tam) / 2;
-      const base = ALTO - y - tam * 1.02;
+      const base = this.alto - y - tam * 1.02;
       const punto = (tam * ancho) / dibujo.avance / dibujo.escala;
       this.laminas.push(dibujo);
       ordenes.push(
@@ -258,7 +321,7 @@ export class Pdf {
     }
     const ocupa = piezas.reduce((s, p) => s + p.ancho, 0) * tam;
     if (centrado) x += (maximo - ocupa) / 2;
-    const base = ALTO - y - tam * 1.02;
+    const base = this.alto - y - tam * 1.02;
     let [fuente, color] = ['', ''];
     const salida: string[] = ['BT'];
     for (let i = 0; i < piezas.length; ) {
@@ -368,14 +431,14 @@ export class Pdf {
     const hijas = this.paginas.map(() => this.reservar());
     this.paginas.forEach(({ contenido, enlaces, extra }, i) => {
       const [izquierda, derecha] = pie(i + 1, total);
-      this.suelta(izquierda, 8, i, ALTO - MARGEN);
-      this.suelta(derecha, 8, i, ALTO - MARGEN, true);
+      this.suelta(izquierda, 8, i, this.alto - MARGEN);
+      this.suelta(derecha, 8, i, this.alto - MARGEN, true);
       const suyo = this.reservar();
       const texto = extra.join('\n');
       this.objeto(suyo, '<< >>', Uint8Array.from(texto, (c) => c.charCodeAt(0)));
       this.objeto(
         hijas[i]!,
-        `<< /Type /Page /Parent ${this.arbol} 0 R /MediaBox [0 0 ${ANCHO} ${ALTO}] /Resources ${this.recursos} 0 R /Contents [${contenido} 0 R ${suyo} 0 R]${enlaces.length ? ` /Annots [${enlaces.join(' ')}]` : ''} >>`,
+        `<< /Type /Page /Parent ${this.arbol} 0 R /MediaBox [0 0 ${this.ancho} ${this.alto}] /Resources ${this.recursos} 0 R /Contents [${contenido} 0 R ${suyo} 0 R]${enlaces.length ? ` /Annots [${enlaces.join(' ')}]` : ''} >>`,
       );
     });
     await this.vaciar();

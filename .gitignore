@@ -9,6 +9,7 @@ export_results.html
 
 # Generado
 /dist/
+/ejemplo-informe/
 /node_modules/
 /test-results/
 /playwright-report/

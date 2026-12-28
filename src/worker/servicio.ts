@@ -10,9 +10,12 @@ import type { Interprete } from '../formatos/html/interprete.ts';
 import { paginasDeHtml, paginasPorCarpeta, resolverEnlace } from '../formatos/html/paginas.ts';
 import { exportarChat, type Documento, type Medios } from '../exportar/chat.ts';
 import { crearDibujar, prepararFoto } from '../exportar/lienzo.ts';
+import type { Dibujar } from '../exportar/pdf.ts';
 import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
 import { indexarJson, leerLote, lectorDeBlob, type ChatIndexado, type LectorBytes } from '../formatos/json/escaner.ts';
 import { normalizarMensaje } from '../formatos/json/mensajes.ts';
+import { crearInforme } from '../informe/informe.ts';
+import type { AjustesInforme, Informe, Procedencia } from '../informe/tipos.ts';
 import { ErrorApp, comprobarCancelacion } from '../modelo/errores.ts';
 import { textoBuscable } from '../modelo/mensajes.ts';
 import { palabrasDe } from '../modelo/texto.ts';
@@ -34,7 +37,7 @@ import { buscarRepetidos } from './repetidos.ts';
 
 export type Origen = { tipo: 'archivos'; archivos: ArchivoSuelto[] } | { tipo: 'zip'; zip: File };
 
-export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo' | 'exportando' | 'analizando';
+export type Fase = 'abriendo' | 'descomprimiendo' | 'indexando' | 'leyendo' | 'buscando' | 'repetidos' | 'comprimiendo' | 'exportando' | 'analizando' | 'huellas';
 export interface Progreso {
   fase: Fase;
   hechos: number;
@@ -49,11 +52,14 @@ export interface Opciones {
 interface ChatCargado {
   resumen: ResumenChat;
   fuente: FuentePaginas;
+  procedencia: Procedencia;
 }
 
 interface ChatHtml {
   resumen: Omit<ResumenChat, 'clave'>;
   fuente: FuentePaginas;
+  /** De dónde salen los mensajes. */
+  paginas: string[];
 }
 
 /** Basta para leer el nombre del chat sin interpretar la página entera. */
@@ -65,6 +71,7 @@ const PRIMEROS = 3;
 /** Estado de lo cargado. No depende del Worker, para poder probarlo directamente. */
 export class Servicio {
   private coleccion: Coleccion | null = null;
+  private zipAbierto: File | null = null;
   private chats = new Map<string, ChatCargado>();
   private abierto: { clave: string; almacen: AlmacenChat } | null = null;
   private readonly interprete: Interprete;
@@ -102,9 +109,9 @@ export class Servicio {
         const encontrados = await this.indexarHtml(exportacion, coleccion, paginas, senal);
         // Un «messages.html» ajeno no debe impedir abrir las demás exportaciones.
         if (!encontrados && exportaciones.length === 1) throw new ErrorApp('html_no_valido');
-        encontrados?.forEach(({ resumen, fuente }, i) => {
+        encontrados?.forEach(({ resumen, fuente, paginas: datos }, i) => {
           const clave = `${n}-${i}`;
-          chats.set(clave, { resumen: { clave, ...resumen }, fuente });
+          chats.set(clave, { resumen: { clave, ...resumen }, fuente, procedencia: { formato: 'html', base: exportacion.base, datos } });
         });
         continue;
       }
@@ -123,6 +130,7 @@ export class Servicio {
         chats.set(clave, {
           resumen: resumir(clave, chat),
           fuente: paginasDeJson(lector, chat, coleccion, exportacion),
+          procedencia: { formato: 'json', base: exportacion.base, datos: [exportacion.principal] },
         });
       });
     }
@@ -130,6 +138,7 @@ export class Servicio {
     if (incompletos) avisos.push({ codigo: 'json_incompleto', cantidad: incompletos });
 
     this.coleccion = coleccion;
+    this.zipAbierto = origen.tipo === 'zip' ? origen.zip : null;
     this.chats = chats;
     this.abierto = null;
     return { chats: [...chats.values()].map((c) => c.resumen), archivos: coleccion.cantidad, avisos };
@@ -138,6 +147,7 @@ export class Servicio {
   /** Suelta lo abierto, al quitar esa importación de la lista. */
   cerrar(): void {
     this.coleccion = null;
+    this.zipAbierto = null;
     this.chats = new Map();
     this.abierto = null;
   }
@@ -167,6 +177,7 @@ export class Servicio {
       return {
         resumen: { ...resumen, id: null },
         fuente: { ...paginasDeHtml(suyas, base, coleccion, this.interprete), incompleta: falta },
+        paginas: suyas,
       };
     });
   }
@@ -193,6 +204,7 @@ export class Servicio {
           ...paginasDeHtml(suyas, base, coleccion, this.interprete),
           incompleta: /^messages\d+\.html$/i.test(nombreDe(primera)),
         },
+        paginas: suyas,
       });
     }
     return salida;
@@ -395,6 +407,20 @@ export class Servicio {
       if (!zip) await salida?.abort(error).catch(() => undefined);
       throw senal?.aborted ? new ErrorApp('cancelado', error) : error;
     }
+  }
+
+  /**
+   * Informe técnico de un chat entero, sin filtros ni papelera.
+   * @param dibujar Solo se cambia en los tests: fuera del navegador no se puede dibujar.
+   */
+  async informe(clave: string, titulo: string, ajustes: AjustesInforme, { senal, alProgresar }: Opciones = {}, dibujar: Dibujar = crearDibujar()): Promise<Informe> {
+    const almacen = await this.almacen(clave, { senal, alProgresar });
+    const { resumen, procedencia } = this.chats.get(clave)!;
+    const hermanos = [...this.chats.values()].filter((c) => c.procedencia.base === procedencia.base).length > 1;
+    return crearInforme(
+      { almacen, resumen, titulo, procedencia, hermanos, coleccion: this.archivos(), zip: this.zipAbierto },
+      { ...ajustes, dibujar, senal, alAvanzar: (fase, hechos, total) => alProgresar?.({ fase, hechos, total }) },
+    );
   }
 
   private archivos(): Coleccion {

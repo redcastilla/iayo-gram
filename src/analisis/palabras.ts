@@ -23,7 +23,8 @@ const EXCLUIDOS = new Set(['link', 'email', 'mention', 'bot_command', 'phone', '
 const SEPARADORES = /[<>()[\]{}"'`´«»“”‘’,;|!¡¿*…]+/;
 const ETIQUETA = /^[\p{L}\p{N}_-]+$/u;
 
-function esDominio(trozo: string): boolean {
+/** Un trozo sin espacios que empieza por un dominio, con o sin ruta detrás. */
+export function esDominio(trozo: string): boolean {
   const servidor = trozo.split(/[/?#:]/, 1)[0]!.replace(/\.$/, '');
   const partes = servidor.split('.');
   if (partes.length < 2 || !partes.every((p) => ETIQUETA.test(p))) return false;
