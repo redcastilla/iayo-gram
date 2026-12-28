@@ -1,5 +1,6 @@
 /**
- * Lo único que la aplicación guarda en el navegador: la lista de importaciones, y solo con la casilla activada.
+ * Lo único que la aplicación guarda en el navegador: la lista de importaciones y los ajustes elegidos a mano, y solo
+ * con la casilla activada.
  *
  * No hay un ajuste aparte: la casilla está activada si existe esta base de datos. Así, desactivada, no queda
  * nada guardado. Con `file://` la base es común a todos los HTML abiertos desde el disco en el mismo navegador;
@@ -28,6 +29,8 @@ export interface Recordada {
 
 const BASE = 'iayo-gram';
 const ALMACEN = 'importaciones';
+const AJUSTES = 'ajustes';
+type Almacen = typeof ALMACEN | typeof AJUSTES;
 
 const soloNumeros = (marcadores: Recordada['marcadores']): Record<string, number[]> =>
   Object.fromEntries(
@@ -62,14 +65,17 @@ const existe = async (): Promise<boolean> => (await indexedDB.databases()).some(
 /** `null` si la base no existe y no se pide crearla: otra pestaña ha podido desactivar la casilla. */
 function abrirBase(crear: boolean): Promise<IDBDatabase | null> {
   return new Promise((resolver, rechazar) => {
-    const peticion = indexedDB.open(BASE, 1);
+    const peticion = indexedDB.open(BASE, 2);
     let ausente = false;
-    peticion.onupgradeneeded = () => {
-      if (crear) peticion.result.createObjectStore(ALMACEN, { keyPath: 'id' });
-      else {
+    peticion.onupgradeneeded = ({ oldVersion }) => {
+      if (!oldVersion && !crear) {
         ausente = true;
         peticion.transaction!.abort();
+        return;
       }
+      // La versión 1 no tenía ajustes.
+      if (!oldVersion) peticion.result.createObjectStore(ALMACEN, { keyPath: 'id' });
+      peticion.result.createObjectStore(AJUSTES);
     };
     peticion.onsuccess = () => resolver(peticion.result);
     peticion.onerror = (e) => {
@@ -81,15 +87,15 @@ function abrirBase(crear: boolean): Promise<IDBDatabase | null> {
 }
 
 /** `false` si la casilla ya no está activada. */
-async function escribir(tarea: (almacen: IDBObjectStore) => void, crear = false): Promise<boolean> {
+async function escribir(tarea: (almacen: IDBObjectStore) => void, crear = false, nombre: Almacen = ALMACEN): Promise<boolean> {
   const base = await abrirBase(crear);
   if (!base) return false;
   try {
     await new Promise<void>((resolver, rechazar) => {
-      const transaccion = base.transaction(ALMACEN, 'readwrite');
+      const transaccion = base.transaction(nombre, 'readwrite');
       transaccion.oncomplete = () => resolver();
       transaccion.onabort = () => rechazar(transaccion.error);
-      tarea(transaccion.objectStore(ALMACEN));
+      tarea(transaccion.objectStore(nombre));
     });
     return true;
   } finally {
@@ -98,21 +104,30 @@ async function escribir(tarea: (almacen: IDBObjectStore) => void, crear = false)
 }
 
 /** `null` si la casilla está desactivada. */
-export const leerRecordadas = (): Promise<Recordada[] | null> =>
+const leer = <T>(nombre: Almacen, pedir: (almacen: IDBObjectStore) => IDBRequest): Promise<T | null> =>
   enOrden(async () => {
     if (!(await existe())) return null;
     const base = await abrirBase(false);
     if (!base) return null;
     try {
-      return await new Promise<Recordada[]>((resolver, rechazar) => {
-        const peticion = base.transaction(ALMACEN).objectStore(ALMACEN).getAll();
-        peticion.onsuccess = () => resolver(peticion.result as Recordada[]);
+      return await new Promise<T>((resolver, rechazar) => {
+        const peticion = pedir(base.transaction(nombre).objectStore(nombre));
+        peticion.onsuccess = () => resolver(peticion.result as T);
         peticion.onerror = () => rechazar(peticion.error);
       });
     } finally {
       base.close();
     }
   });
+
+export const leerRecordadas = (): Promise<Recordada[] | null> => leer(ALMACEN, (almacen) => almacen.getAll());
+
+/** El tema elegido a mano. */
+export type Ajustes = Record<string, string | null>;
+export const leerAjustes = async (): Promise<Ajustes | null> => (await leer<Ajustes | undefined>(AJUSTES, (almacen) => almacen.get('elegidos'))) ?? null;
+/** `false` si la casilla no está activada: entonces no se guarda nada. */
+export const guardarAjustes = ({ tema = null }: Ajustes): Promise<boolean> =>
+  enOrden(async () => (await existe()) && escribir((almacen) => almacen.put({ tema }, 'elegidos'), false, AJUSTES));
 
 export const activarRecuerdo = (lista: Recordada[]): Promise<boolean> =>
   enOrden(() => escribir((almacen) => lista.forEach((r) => almacen.put(soloLoPrevisto(r))), true));
@@ -160,6 +175,7 @@ export const olvidar = (id: string): Promise<boolean> => enOrden(() => escribir(
 export const olvidarTodo = (): Promise<void> =>
   enOrden(async () => {
     await escribir((almacen) => almacen.clear());
+    await escribir((almacen) => almacen.clear(), false, AJUSTES);
     await new Promise<void>((resolver, rechazar) => {
       const peticion = indexedDB.deleteDatabase(BASE);
       peticion.onsuccess = () => resolver();

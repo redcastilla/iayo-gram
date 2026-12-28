@@ -22,6 +22,7 @@ import { SESION_INICIAL, type SesionGaleria } from './galeria.ts';
 import { Icono, conAyuda } from './iconos.tsx';
 import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
 import { nombreInicial, recordable, tipoDe, ultimaAbierta, type Importacion } from './importaciones.ts';
+import { aplicar, asentar, deDireccion, type Preferencias } from './preferencias.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
 type VistaAbierta =
@@ -32,7 +33,8 @@ type Vista = { tipo: 'inicio' } | VistaAbierta;
 /** Sesión de un chat: cada importación conserva las suyas mientras no se cierre la página. */
 const claveDe = (importacion: string, chat: string) => `${importacion}/${chat}`;
 
-export function App() {
+export function App({ elegidas }: { elegidas: Preferencias }) {
+  const [preferencias, setPreferencias] = useState(elegidas);
   const [vista, setVista] = useState<Vista>({ tipo: 'inicio' });
   const [progreso, setProgreso] = useState<Progreso | null>(null);
   /** Lo que se estaba viendo al ir al inicio. El Worker lo mantiene abierto: volver no lee ni pide nada. */
@@ -63,6 +65,22 @@ export function App() {
     alInicio.current = false;
     titulo.current?.focus();
   }, [vista, progreso === null]);
+
+  const preferir = (cambio: Partial<Preferencias>) => {
+    const nuevas = { ...preferencias, ...cambio };
+    aplicar(nuevas);
+    setPreferencias(nuevas);
+    void asentar(nuevas);
+  };
+  // Un favorito con otra elección no recarga la página: solo cambia el final de la dirección.
+  useEffect(() => {
+    const alCambiarDireccion = () => {
+      const { tema } = deDireccion(location.hash);
+      if (tema) preferir({ tema });
+    };
+    addEventListener('hashchange', alCambiarDireccion);
+    return () => removeEventListener('hashchange', alCambiarDireccion);
+  }, [preferencias]);
 
   // Soltar un archivo fuera de la zona haría que el navegador saliera de la aplicación.
   useEffect(() => {
@@ -258,9 +276,13 @@ export function App() {
   const alRecordar = async (activar: boolean) => {
     if (activar) {
       if (await importaciones.activar()) {
+        void asentar(preferencias);
         setNota(importaciones.lista.every(recordable) ? t.importaciones.activada : t.importaciones.activadaEnParte);
       }
-    } else if (await importaciones.desactivar()) setNota(t.importaciones.borrado);
+    } else if (await importaciones.desactivar()) {
+      void asentar(preferencias);
+      setNota(t.importaciones.borrado);
+    }
   };
 
   const activa = vista.tipo === 'inicio' ? null : vista.importacion;
@@ -298,7 +320,7 @@ export function App() {
 
   return (
     <>
-      <Cabecera alInicio={irAlInicio} />
+      <Cabecera alInicio={irAlInicio} preferencias={preferencias} alPreferir={preferir} alSaltar={() => titulo.current?.focus()} />
       <div class="disposicion">
         <PanelImportaciones
           lista={importaciones.lista}

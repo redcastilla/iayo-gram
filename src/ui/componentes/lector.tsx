@@ -213,7 +213,7 @@ export function Lector({
         const local = localDe(m);
         return (
           <div key={posicion} role="presentation">
-            {(!anterior || !mismoDia(m, anterior)) && <h3 class="dia">{local === null ? t.chat.sinFecha : diaLargo(local)}</h3>}
+            {(!anterior || !mismoDia(m, anterior)) && <h2 class="dia">{local === null ? t.chat.sinFecha : diaLargo(local)}</h2>}
             <VistaMensaje
               // Al saltar otra vez al mismo, el resalte vuelve a empezar.
               key={destacado?.posicion === posicion ? `d${destacado.vez}` : 'm'}
@@ -234,7 +234,7 @@ export function Lector({
           </div>
         );
       }),
-    [tramo, destacado, marcadores, palabras, archivos.oculto],
+    [tramo, destacado, marcadores, palabras, archivos.oculto, t],
   );
 
   const enIso = (local: number | null) => (local === null ? undefined : new Date(local * 1000).toISOString().slice(0, 10));
@@ -273,7 +273,7 @@ export function Lector({
             <Icono nombre={desplegado ? 'cerrar' : 'buscar'} />
           </button>
         </div>
-        <div ref={caja} class="conversacion" tabIndex={0} role="feed" aria-label={t.chat.conversacion} data-prueba="conversacion" onScroll={alDesplazar}>
+        <div ref={caja} class="conversacion" tabIndex={0} role="group" aria-label={t.chat.conversacion} data-prueba="conversacion" onScroll={alDesplazar}>
           <div>
             {conversacion}
             {!tramo && <p class="tenue centro">{total ? t.chat.cargando : t.chat.vacio}</p>}

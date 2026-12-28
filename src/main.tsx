@@ -1,5 +1,10 @@
 import { render } from 'preact';
 import { App } from './ui/app.tsx';
 import './ui/estilos.css';
+import { aplicar, leerPreferencias } from './ui/preferencias.ts';
 
-render(<App />, document.getElementById('app')!);
+// Antes de pintar nada, para que no se vea un cambio de tema.
+void leerPreferencias().then((preferencias) => {
+  aplicar(preferencias);
+  render(<App elegidas={preferencias} />, document.getElementById('app')!);
+});

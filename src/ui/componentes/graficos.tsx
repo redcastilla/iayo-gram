@@ -74,9 +74,8 @@ export function Barras({ grupos, unidad, alPulsar }: { grupos: Grupo[]; unidad: 
             <button key={g.inicio} {...boton(i, !g.mensajes, `evolucion-${g.inicio}`, () => alPulsar(g))}>
               <span style={{ height: g.mensajes ? `max(3px, ${(g.mensajes / maximo) * 100}%)` : '0' }} />
               {i % cada === 0 && i + cada / 2 <= grupos.length && (
-                <small class={i > grupos.length * 0.85 ? 'al-final' : undefined} aria-hidden="true">
-                  {nombreCorto(g.inicio, unidad)}
-                </small>
+                // Lo escribe el estilo: como texto, no coincidiría con el nombre del botón que oye un lector de pantalla.
+                <small class={i > grupos.length * 0.85 ? 'al-final' : undefined} data-rotulo={nombreCorto(g.inicio, unidad)} />
               )}
             </button>
           ))}

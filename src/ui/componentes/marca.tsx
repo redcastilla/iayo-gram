@@ -1,6 +1,7 @@
 import logotipo from '../../../marca/iayo-logotipo.png?inline';
 import { t } from '../../i18n/indice.ts';
-import { conAyuda } from '../iconos.tsx';
+import { Icono, conAyuda } from '../iconos.tsx';
+import type { Preferencias } from '../preferencias.ts';
 
 /** «IAyo» en texto corrido: siempre con sus dos colores. */
 export function IAyo() {
@@ -12,14 +13,39 @@ export function IAyo() {
   );
 }
 
-export function Cabecera({ alInicio }: { alInicio: () => void }) {
+export function Cabecera({
+  alInicio,
+  preferencias,
+  alPreferir,
+  alSaltar,
+}: {
+  alInicio: () => void;
+  preferencias: Preferencias;
+  alPreferir: (cambio: Partial<Preferencias>) => void;
+  alSaltar: () => void;
+}) {
+  const oscuro = preferencias.tema === 'oscuro';
   return (
     <header class="cabecera">
+      <button type="button" class="boton saltar" data-prueba="saltar" onClick={alSaltar}>
+        {t.saltar}
+      </button>
       <button type="button" class="marca" {...conAyuda(t.irAlInicio)} onClick={alInicio}>
         <img src={logotipo} width="1000" height="479" alt="IAyo" />
         <span>Gram</span>
       </button>
       <p class="subtitulo">{t.subtitulo}</p>
+      <div class="ajustes">
+        <button
+          type="button"
+          class="redondo"
+          data-prueba="tema"
+          {...conAyuda(oscuro ? t.ajustes.claro : t.ajustes.oscuro)}
+          onClick={() => alPreferir({ tema: oscuro ? 'claro' : 'oscuro' })}
+        >
+          <Icono nombre={oscuro ? 'sol' : 'luna'} />
+        </button>
+      </div>
     </header>
   );
 }

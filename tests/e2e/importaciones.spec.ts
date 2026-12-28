@@ -442,6 +442,8 @@ test('en móvil, el panel se despliega y no desborda', async ({ app }, info) => 
 });
 
 test('la lista sobrevive a cerrar el navegador', async ({}, info) => {
+  // Abre dos veces un navegador entero, con su perfil.
+  test.setTimeout(90_000);
   const abrir = async () => {
     const contexto = await chromium.launchPersistentContext(info.outputPath('perfil'), { channel: 'msedge' });
     const page = contexto.pages()[0] ?? (await contexto.newPage());

@@ -23,6 +23,7 @@ JSON: el HTML trae menos datos.
 - **Informe técnico** de un chat: un PDF y un `manifest.json` con la huella SHA-256 de cada archivo, todos los mensajes,
   los adjuntos que faltan y las direcciones, IP y hashes citados.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
+- **Tema claro y oscuro**, y manejo completo con el teclado.
 - **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
   tu exportación.
 
@@ -35,6 +36,8 @@ JSON: el HTML trae menos datos.
   de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje, cuál se abrió la última
   y el acceso a su carpeta o ZIP. De los mensajes marcados solo guarda su identificador numérico y la posición de su
   chat en la exportación. Nunca guarda textos, autores ni adjuntos.
+- El tema elegido, claro u oscuro, se guarda igual: solo con la casilla. Sin ella va al final de la dirección
+  (`#oscuro`), que puedes añadir a tus favoritos.
 - Al volver o recargar, se abre sola la última importación si el navegador aún permite leerla. Si no, el botón
   «Continuar con…» vuelve a pedir ese permiso.
 - Edge y Chrome pueden retirar el permiso de lectura al recargar o cerrar la página. Entonces lo piden una vez por

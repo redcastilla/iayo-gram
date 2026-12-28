@@ -83,8 +83,10 @@ class Firefox {
     });
   }
 
-  ir(url: string) {
-    return this.orden('browsingContext.navigate', { context: this.contexto, url, wait: 'complete' });
+  async ir(url: string): Promise<void> {
+    await this.orden('browsingContext.navigate', { context: this.contexto, url, wait: 'complete' });
+    // La aplicación lee antes las preferencias: pinta un instante después de cargar.
+    await expect.poll(() => this.evaluar(`!document.querySelector('#app')?.childElementCount`)).toBe(false);
   }
 
   async evaluar(expression: string): Promise<unknown> {
