@@ -1,3 +1,4 @@
+import type { RefObject } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { archivosDeSelector, archivosSoltados } from '../../fuentes/entrada.ts';
 import { puedeRecordar, type Elegido } from '../../fuentes/manejadores.ts';
@@ -11,19 +12,26 @@ import type { Importacion } from '../importaciones.ts';
 const CARPETA = { webkitdirectory: true };
 
 export function ZonaCarga({
+  titulo,
   recuerda,
   conImportaciones,
   pendiente,
   alContinuar,
+  abierta,
+  alRegresar,
   alAbrir,
   alElegir,
 }: {
+  titulo: RefObject<HTMLHeadingElement | null>;
   recuerda: EstadoRecuerdo;
   /** Quien ya ha importado algo no necesita la guía a la vista. */
   conImportaciones: boolean;
   /** La última importación, si hace falta una pulsación para volver a leerla. */
   pendiente: Importacion | undefined;
   alContinuar: (i: Importacion) => void;
+  /** Nombre de lo que sigue abierto tras venir al inicio. */
+  abierta: string | null;
+  alRegresar: () => void;
   alAbrir: (obtener: () => Promise<Elegido>) => void;
   /** Usa el selector que da acceso duradero, necesario para recordar lo elegido. */
   alElegir: (tipo: 'carpeta' | 'archivo') => void;
@@ -44,11 +52,19 @@ export function ZonaCarga({
   };
 
   return (
-    <section aria-labelledby="titulo-inicio">
+    <section class="inicio" aria-labelledby="titulo-inicio">
       <div class="intro">
-        <h1 id="titulo-inicio">{t.inicio.titulo}</h1>
+        <h1 id="titulo-inicio" ref={titulo} tabIndex={-1}>{t.inicio.titulo}</h1>
         <p>{t.inicio.texto}</p>
       </div>
+      {abierta !== null && (
+        <div class="regresar">
+          <button type="button" class="boton" data-prueba="regresar" title={abierta} onClick={alRegresar}>
+            <Icono nombre="volver" />
+            <span class="cortado">{t.inicio.regresar.replace('{detalle}', () => abierta)}</span>
+          </button>
+        </div>
+      )}
       {pendiente && (
         <div class="panel continuar" data-prueba="continuar">
           <button type="button" class="boton principal" aria-describedby="ayuda-continuar" title={pendiente.nombre} onClick={() => alContinuar(pendiente)}>
@@ -80,16 +96,14 @@ export function ZonaCarga({
         }}
       >
         <span class="zona-icono">
-          <Icono nombre="subir" />
+          <Icono nombre="mensajes" />
         </span>
         <h2>{encima ? t.inicio.suelta : t.inicio.arrastra}</h2>
         <div class="acciones">
           <button type="button" class="boton principal" onClick={() => elegir('carpeta')}>
-            <Icono nombre="carpeta" />
             {t.inicio.carpeta}
           </button>
           <button type="button" class="boton" onClick={() => elegir('archivo')}>
-            <Icono nombre="archivo" />
             {t.inicio.archivo}
           </button>
         </div>
@@ -105,19 +119,25 @@ export function ZonaCarga({
           onChange={alCambiar}
         />
       </div>
-      <p class="no-recuerda" data-prueba="recuerdo">
-        <Icono nombre="informacion" />
-        {t.recuerdo[recuerda === 'no-disponible' ? 'noDisponible' : recuerda ? 'activado' : 'desactivado']}
-      </p>
-      <details class="panel guia" open={!conImportaciones} data-prueba="guia">
+      <h2 class="solo-lectores">{t.funciones.titulo}</h2>
+      <ul class="funciones" data-prueba="funciones">
+        {t.funciones.lista.map(({ icono, nombre, texto }) => (
+          <li key={nombre}>
+            <Icono nombre={icono} />
+            <h3>{nombre}</h3>
+            <p>{texto}</p>
+          </li>
+        ))}
+      </ul>
+      <details class="guia" open={!conImportaciones} data-prueba="guia">
         <summary>
-          <Icono nombre="informacion" />
           <h2>{t.guia.titulo}</h2>
           <Icono nombre="siguiente" />
         </summary>
         <ol>
-          {t.guia.pasos.map((frases, i) => (
-            <li key={i}>
+          {t.guia.pasos.map(({ nombre, frases }) => (
+            <li key={nombre}>
+              <h3>{nombre}</h3>
               {frases.map((frase) => (
                 <p key={frase}>{frase}</p>
               ))}
@@ -125,6 +145,10 @@ export function ZonaCarga({
           ))}
         </ol>
       </details>
+      <p class="no-recuerda" data-prueba="recuerdo">
+        <Icono nombre="informacion" />
+        {t.recuerdo[recuerda === 'no-disponible' ? 'noDisponible' : recuerda ? 'activado' : 'desactivado']}
+      </p>
       <TodoEnLocal />
     </section>
   );
@@ -132,7 +156,7 @@ export function ZonaCarga({
 
 export function TodoEnLocal() {
   return (
-    <div class="panel local">
+    <div class="local">
       <Icono nombre="escudo" />
       <div>
         <h2>{t.local.titulo}</h2>

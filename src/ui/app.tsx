@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { origenDe } from '../fuentes/entrada.ts';
 import { elegirEnDisco, leerElegidos, puedeRecordar, releer, tienePermiso, type Elegido } from '../fuentes/manejadores.ts';
 import { plural, t } from '../i18n/indice.ts';
-import { codigoDe, type CodigoError } from '../modelo/errores.ts';
+import { codigoDe, comprobarCancelacion, type CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, ResultadoAbrir, ResumenChat } from '../modelo/tipos.ts';
 import { crearCliente, pedir, type Pedir } from '../worker/cliente.ts';
 import type { Progreso } from '../worker/servicio.ts';
@@ -24,10 +24,10 @@ import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
 import { nombreInicial, recordable, tipoDe, ultimaAbierta, type Importacion } from './importaciones.ts';
 import { SIN_FILTRO, nombreDeChat, type Filtro } from './selector.ts';
 
-type Vista =
-  | { tipo: 'inicio' }
+type VistaAbierta =
   | { tipo: 'chats'; importacion: string; abierto: ResultadoAbrir }
   | { tipo: 'ficha'; importacion: string; abierto: ResultadoAbrir; chat: ResumenChat; ficha: FichaChat };
+type Vista = { tipo: 'inicio' } | VistaAbierta;
 
 /** Sesión de un chat: cada importación conserva las suyas mientras no se cierre la página. */
 const claveDe = (importacion: string, chat: string) => `${importacion}/${chat}`;
@@ -35,6 +35,8 @@ const claveDe = (importacion: string, chat: string) => `${importacion}/${chat}`;
 export function App() {
   const [vista, setVista] = useState<Vista>({ tipo: 'inicio' });
   const [progreso, setProgreso] = useState<Progreso | null>(null);
+  /** Lo que se estaba viendo al ir al inicio. El Worker lo mantiene abierto: volver no lee ni pide nada. */
+  const [previa, setPrevia] = useState<VistaAbierta | null>(null);
   // Se conserva al entrar en un chat y volver.
   const [filtro, setFiltro] = useState<Filtro>(SIN_FILTRO);
   const [global, setGlobal] = useState<EstadoBusquedaGlobal | null>(null);
@@ -54,7 +56,13 @@ export function App() {
   const titulo = useRef<HTMLHeadingElement>(null);
 
   // Al cambiar de vista, el foco pasa al título para que el teclado y el lector de pantalla no se pierdan.
-  useEffect(() => titulo.current?.focus(), [vista]);
+  // El del inicio solo lo recibe si se ha pedido ir allí.
+  const alInicio = useRef(false);
+  useEffect(() => {
+    if (progreso || (vista.tipo === 'inicio' && !alInicio.current)) return;
+    alInicio.current = false;
+    titulo.current?.focus();
+  }, [vista, progreso === null]);
 
   // Soltar un archivo fuera de la zona haría que el navegador saliera de la aplicación.
   useEffect(() => {
@@ -75,6 +83,7 @@ export function App() {
     setProgreso({ fase: 'abriendo', hechos: 0, total: 0 });
     try {
       const siguiente = await tarea(actual.signal);
+      comprobarCancelacion(actual.signal);
       setVista(siguiente);
     } catch (e) {
       setError(actual.signal.aborted ? 'cancelado' : codigoDe(e));
@@ -83,6 +92,19 @@ export function App() {
       setProgreso(null);
     }
   }
+
+  /** Sin recargar la página ni cerrar lo abierto. Si se está abriendo algo, lo cancela. */
+  const irAlInicio = () => {
+    control.current?.abort();
+    if (vista.tipo !== 'inicio') setPrevia(vista);
+    alInicio.current = true;
+    setVista({ tipo: 'inicio' });
+  };
+  const regresar = (a: VistaAbierta) => {
+    setError(null);
+    setNota(null);
+    setVista(a);
+  };
 
   const verChat = async (
     importacion: string,
@@ -119,6 +141,7 @@ export function App() {
       const abierto = await pedir('abrir', { origen: origenDe(elegido.archivos) }, { senal, alProgresar: setProgreso });
       // El Worker ya tiene la nueva: si lo que sigue falla o se cancela, la vista anterior no vale.
       setVista({ tipo: 'inicio' });
+      setPrevia(null);
       setFiltro(SIN_FILTRO);
       setGlobal(null);
       anotarZips(elegido);
@@ -151,7 +174,10 @@ export function App() {
     manejador,
   });
 
-  const reabrir = (i: Importacion) => abrir((senal) => leer(i, senal), i.id);
+  const reabrir = (i: Importacion) => {
+    if (vista.tipo === 'inicio' && previa?.importacion === i.id && !control.current) regresar(previa);
+    else return abrir((senal) => leer(i, senal), i.id);
+  };
 
   // Al cargar la página, abre sola la última importación si el navegador aún deja leerla.
   const { recuerda, lista } = importaciones;
@@ -170,8 +196,9 @@ export function App() {
   const quitar = (i: Importacion) => {
     importaciones.quitar(i.id);
     olvidarSesiones(i.id);
-    if (activa === i.id) {
+    if ((vista.tipo === 'inicio' ? previa?.importacion : activa) === i.id) {
       setVista({ tipo: 'inicio' });
+      setPrevia(null);
       void pedir('cerrar', {});
     }
     setNota(t.importaciones.quitada.replace('{detalle}', () => i.nombre));
@@ -228,6 +255,9 @@ export function App() {
   const activa = vista.tipo === 'inicio' ? null : vista.importacion;
   const importacion = lista.find((i) => i.id === activa);
 
+  const nombreAbierto = (a: VistaAbierta) =>
+    a.tipo === 'ficha' ? nombreDeChat(a.chat) : (lista.find((i) => i.id === a.importacion)?.nombre ?? t.exportacion);
+
   const encabezado = (nombre: string, detalle: string, accion?: ComponentChildren) =>
     vista.tipo !== 'inicio' && (
       <div class="encabezado">
@@ -246,7 +276,7 @@ export function App() {
           </p>
         </div>
         <div class="acciones">
-          <button type="button" class="boton" onClick={() => setVista({ tipo: 'inicio' })}>
+          <button type="button" class="boton" onClick={irAlInicio}>
             <Icono nombre="carpeta" />
             {t.abrirOtra}
           </button>
@@ -257,7 +287,7 @@ export function App() {
 
   return (
     <>
-      <Cabecera />
+      <Cabecera alInicio={irAlInicio} />
       <div class="disposicion">
         <PanelImportaciones
           lista={importaciones.lista}
@@ -288,9 +318,12 @@ export function App() {
             <ZonaCarga
               recuerda={recuerda}
               conImportaciones={lista.length > 0}
+              titulo={titulo}
               // Si ya se ha abierto en esta visita, basta con la lista.
-              pendiente={pendiente?.archivos ? undefined : pendiente}
+              pendiente={previa || pendiente?.archivos ? undefined : pendiente}
               alContinuar={reabrir}
+              abierta={previa && nombreAbierto(previa)}
+              alRegresar={() => previa && regresar(previa)}
               alAbrir={abrir}
               alElegir={elegir}
             />

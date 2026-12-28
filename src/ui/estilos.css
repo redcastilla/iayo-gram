@@ -3,11 +3,13 @@
   --azul-oscuro: #003a73;
   --granate: #a50044;
   --dorado: #d9b779;
-  --fondo: #f1f1f1;
+  --fondo: #f7f5f0;
   --superficie: #ffffff;
   --texto: #34394c;
   --texto-tenue: #5b6178;
   --borde: #d3d6de;
+  --borde-calido: #e6dfcf;
+  --dorado-oscuro: #8a6a1f;
   --azul-suave: #e8f0f8;
   --granate-suave: #fbe9f0;
   --dorado-suave: #fbf5e9;
@@ -33,8 +35,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icono { width: 1.35em; height: 1.35em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tenue { color: var(--texto-tenue); }
 
-.cabecera { background: var(--superficie); border-bottom: 1px solid var(--borde); padding: .75rem max(1.25rem, calc((100vw - 1440px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap; }
-.marca { white-space: nowrap; font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.cabecera { background: var(--superficie); border-bottom: 3px solid var(--dorado); padding: .75rem max(1.25rem, calc((100vw - 1440px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; flex-wrap: wrap; }
+.marca { margin-left: -.5rem; padding: .25rem .5rem; border: 0; border-radius: .6rem; background: none; white-space: nowrap; font-size: 1.75rem; font-weight: 700; line-height: 1; text-align: left; }
+.marca:hover { background: var(--fondo); }
 /* La línea base del logotipo está al 73 % de su altura: el margen negativo la iguala con la de «Gram». */
 .marca img { height: 2.75rem; width: auto; margin: 0 .4rem -.75rem 0; vertical-align: baseline; }
 .subtitulo { color: var(--texto-tenue); font-size: .95rem; }
@@ -77,7 +80,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .recordar label + p { margin-top: .5rem; }
 
 main { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
-.intro { margin-bottom: 1.5rem; }
+.inicio { container-type: inline-size; }
+.intro { margin-bottom: 1.25rem; text-align: center; }
 .intro p { margin-top: .5rem; color: var(--texto-tenue); font-size: 1.1rem; }
 
 .continuar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-bottom: 1rem; }
@@ -89,15 +93,37 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
 .zona .tenue { max-width: 34rem; }
 .no-recuerda { margin-top: 1rem; display: flex; align-items: center; gap: .6rem; padding: .6rem 1rem; border-radius: .75rem; background: var(--azul-suave); text-align: left; }
 .no-recuerda .icono { color: var(--azul); }
-.zona-icono { display: grid; place-items: center; width: 5rem; height: 5rem; border-radius: 1.25rem; background: var(--azul-suave); color: var(--azul); font-size: 2rem; }
-.guia { margin-top: 1.25rem; }
-.guia summary { display: flex; align-items: center; gap: .75rem; cursor: pointer; list-style: none; border-radius: .5rem; }
+.zona-icono { display: grid; color: var(--granate); font-size: 2.1rem; }
+.regresar { display: flex; justify-content: center; margin-bottom: 1rem; }
+.regresar .boton { max-width: 100%; min-width: 0; }
+
+.funciones { margin-top: 1.25rem; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.funciones li, .guia li { padding: 1.1rem 1.25rem; border: 1px solid var(--borde-calido); border-radius: 1rem; background: var(--superficie); }
+.funciones h3, .guia h3 { margin-top: .5rem; }
+.funciones p, .guia li p { margin-top: .2rem; color: var(--texto-tenue); line-height: 1.45; }
+.funciones .icono { font-size: 1.4rem; }
+.funciones li:nth-child(1) .icono { color: var(--azul); }
+.funciones li:nth-child(2) .icono { color: var(--granate); }
+.funciones li:nth-child(3) .icono { color: var(--dorado-oscuro); }
+.guia { margin-top: 1.5rem; }
+.guia summary { display: flex; align-items: center; gap: .5rem; width: fit-content; min-height: 2.5rem; cursor: pointer; list-style: none; border-radius: .5rem; }
 .guia summary::-webkit-details-marker { display: none; }
-.guia summary .icono { color: var(--azul); }
-.guia summary .icono:last-child { margin-left: auto; transform: rotate(90deg); }
-.guia[open] summary .icono:last-child { transform: rotate(-90deg); }
-.guia ol { margin: .85rem 0 0; padding-left: 1.5rem; display: grid; gap: .5rem; line-height: 1.5; }
-.guia li::marker { color: var(--azul); font-weight: 700; }
+.guia summary .icono { color: var(--azul); transform: rotate(90deg); }
+.guia[open] summary .icono { transform: rotate(-90deg); }
+.guia ol { margin: .6rem 0 0; padding: 0; list-style: none; counter-reset: paso; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.guia li::before { counter-increment: paso; content: counter(paso); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--azul); color: #fff; font-weight: 700; }
+/* Según el sitio que deja el panel lateral, no según la ventana. */
+@container (max-width: 46rem) {
+  .funciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guia ol { grid-template-columns: minmax(0, 1fr); }
+  .guia li { position: relative; padding-left: 4.25rem; }
+  .guia li::before { position: absolute; left: 1.1rem; top: 1.1rem; }
+  .guia h3 { margin-top: .2rem; }
+}
+@container (max-width: 24rem) {
+  .funciones { gap: .75rem; }
+  .funciones li { padding: .9rem 1rem; }
+}
 .acciones { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
 
 .boton { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 2.75rem; padding: .6rem 1.15rem; border: 1px solid var(--azul); border-radius: .75rem; background: var(--superficie); color: var(--azul); font-weight: 600; }
@@ -108,10 +134,11 @@ main { min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
 .enlace:hover { text-decoration: underline; }
 
 .panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: 1rem; padding: 1.25rem; }
-.local { margin-top: 1.25rem; display: flex; align-items: center; gap: 1rem; }
-.local > .icono { font-size: 1.6rem; color: var(--azul); }
-.local h2 { font-size: 1rem; }
-.local p { margin-top: .15rem; color: var(--texto-tenue); }
+/* La única franja oscura: la promesa de privacidad. */
+.local { margin-top: 1.25rem; display: flex; align-items: center; gap: 1rem; padding: 1.1rem 1.35rem; border-radius: 1rem; background: var(--texto); color: #fff; }
+.local > .icono { font-size: 1.6rem; color: var(--dorado); }
+.local h2 { font-size: 1.05rem; }
+.local p { margin-top: .15rem; color: #e3e6ee; }
 
 .progreso { display: flex; flex-direction: column; align-items: flex-start; gap: .85rem; }
 .progreso-texto { width: 100%; display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -173,7 +200,7 @@ thead th:not(:first-child), td { text-align: right; }
 tbody th, td { padding: .55rem 0; border-top: 1px solid var(--borde); }
 
 .pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; }
-.pie a { text-decoration-color: var(--azul); }
+.pie a { color: var(--azul); }
 
 button:disabled { opacity: .5; cursor: default; }
 .boton.peligro { border-color: var(--granate); color: var(--granate); }
@@ -500,7 +527,7 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
   .intro p { margin-top: .25rem; font-size: 1rem; }
   .zona { padding: 1.25rem 1rem; gap: .85rem; }
   .zona h2 { font-size: 1.3rem; }
-  .zona-icono { width: 3.5rem; height: 3.5rem; font-size: 1.4rem; }
+  .zona-icono { font-size: 1.7rem; }
 }
 @media (max-width: 480px) {
   .cabecera { padding: .5rem 1.25rem; }
@@ -516,8 +543,10 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
   .marca { font-size: 1.4rem; }
   .marca img { height: 2.2rem; margin-bottom: -.6rem; }
   .disposicion { padding-top: .85rem; gap: .85rem; }
-  .intro p, .zona-icono { display: none; }
   .continuar { padding: .75rem; }
+  /* Con un botón más arriba, la zona de carga sigue cabiendo en la pantalla. */
+  .inicio:has(.regresar, .continuar) :is(.intro p, .zona-icono) { display: none; }
+  .regresar { margin-bottom: .75rem; }
   .continuar .tenue { font-size: .9rem; }
 }
 @media (max-width: 900px) {

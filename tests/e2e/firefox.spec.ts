@@ -198,6 +198,12 @@ test('Firefox abre ZIP, JSON y HTML sin usar la red', async ({}, info) => {
     await expect.poll(() => f.evaluar(`document.querySelectorAll('.importacion').length`)).toBe(2);
     await f.evaluar(`document.querySelectorAll('.importacion-abrir')[1].click()`);
     await expect.poll(() => f.evaluar(`document.querySelector('.tarjeta img')?.naturalWidth ?? 0`)).toBe(64);
+    // El logotipo lleva al inicio, y el botón devuelve a lo que seguía abierto.
+    await f.evaluar(`document.querySelector('.marca').click()`);
+    await expect.poll(() => f.evaluar(`document.querySelectorAll('[data-prueba="zona"], [data-prueba="funciones"] li').length`)).toBe(5);
+    expect(await f.evaluar('document.documentElement.scrollWidth - innerWidth')).toBeLessThanOrEqual(0);
+    await f.evaluar(`document.querySelector('[data-prueba="regresar"]').click()`);
+    await expect.poll(() => f.evaluar(`document.querySelector('.tarjeta img')?.naturalWidth ?? 0`)).toBe(64);
     expect(await f.evaluar(`indexedDB.databases().then((b) => b.length + localStorage.length + sessionStorage.length)`)).toBe(0);
     // Firefox pide datos propios al arrancar; solo cuentan las peticiones de la página.
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);

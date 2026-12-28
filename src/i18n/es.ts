@@ -3,6 +3,7 @@ import type { CodigoError } from '../modelo/errores.ts';
 import type { Alcance, Formato } from '../exportar/tipos.ts';
 import type { ClaseAdjunto, CodigoAviso, EstadoArchivo, Mensaje, TipoChat } from '../modelo/tipos.ts';
 import type { OrdenGaleria, VistaGaleria } from '../ui/galeria.ts';
+import type { NombreIcono } from '../ui/iconos.tsx';
 import type { Grupo, Orden } from '../ui/selector.ts';
 import type { Fase } from '../worker/servicio.ts';
 
@@ -12,26 +13,42 @@ type Plural = { one: string; other: string };
 export const es = {
   subtitulo: 'Gestor de conversaciones exportadas de Telegram',
   inicio: {
-    titulo: 'Abre tu exportación de Telegram',
-    texto: 'Un chat o la cuenta completa, exportados con Telegram Desktop en formato JSON o HTML.',
+    titulo: 'Tus conversaciones, a mano y en orden',
+    texto: 'Léelas, búscalas y guarda lo importante, sin que nada salga de tu equipo.',
     arrastra: 'Arrastra aquí la carpeta o el ZIP',
     suelta: 'Suelta para abrir',
     continuar: 'Continuar con «{detalle}»',
+    regresar: 'Volver a «{detalle}»',
     ayudaContinuar: 'Es la última importación que abriste. El navegador puede pedirte permiso para volver a leerla.',
     carpeta: 'Seleccionar carpeta',
     archivo: 'Seleccionar ZIP o archivos',
     ayuda: 'Elige la carpeta que contiene «result.json» o «messages.html». Si abres solo esos archivos, verás el chat sin adjuntos.',
   },
+  funciones: {
+    titulo: 'Qué puedes hacer',
+    lista: [
+      { icono: 'globo', nombre: 'Leer y buscar', texto: 'Como en el chat original' },
+      { icono: 'foto', nombre: 'Galería', texto: 'Fotos, vídeos y audios' },
+      { icono: 'descargar', nombre: 'Exportar', texto: 'HTML, PDF, TXT y CSV' },
+      { icono: 'analisis', nombre: 'Analizar', texto: 'Actividad y participación' },
+    ],
+  } satisfies { titulo: string; lista: { icono: NombreIcono; nombre: string; texto: string }[] },
   guia: {
-    titulo: 'Cómo exportar desde Telegram',
+    titulo: 'Empieza en tres pasos',
     pasos: [
-      ['Usa Telegram Desktop (desde el móvil no se puede).'],
-      [
-        'Un chat: menú del chat (tres puntos) > Exportar historial del chat.',
-        'Toda la cuenta: Ajustes > Avanzado > Exportar datos de Telegram.',
-      ],
-      ['Marca los tipos de archivo que quieras y sube el límite de tamaño, que de serie es de 8 MB.'],
-      ['Elige formato JSON (recomendado) o HTML, exporta y arrastra aquí la carpeta.'],
+      {
+        nombre: 'Abre Telegram Desktop',
+        frases: [
+          'En el ordenador: desde el móvil no se puede exportar.',
+          'Un chat: menú del chat (tres puntos) > Exportar historial del chat.',
+          'Toda la cuenta: Ajustes > Avanzado > Exportar datos de Telegram.',
+        ],
+      },
+      {
+        nombre: 'Elige JSON',
+        frases: ['También vale HTML, pero trae menos datos.', 'Marca los tipos de archivo que quieras y sube el límite de tamaño, que de serie es de 8\u00a0MB.'],
+      },
+      { nombre: 'Arrastra la carpeta', frases: ['Cuando termine la exportación, suelta aquí la carpeta o su ZIP y empieza a explorar.'] },
     ],
   },
   /** En la pantalla de inicio, según la casilla. */
@@ -70,7 +87,7 @@ export const es = {
   },
   local: {
     titulo: 'Todo se queda en tu equipo',
-    texto: 'La aplicación no envía ni recoge datos, y no se conecta a internet.',
+    texto: 'Sin servidores, sin cuentas y sin conexión.',
     recuerdo: 'Solo guarda la lista de importaciones y los marcadores en este navegador si activas la casilla.',
   },
   fases: {
@@ -87,6 +104,7 @@ export const es = {
   cancelar: 'Cancelar',
   cerrarAviso: 'Cerrar',
   abrirOtra: 'Abrir otra exportación',
+  irAlInicio: 'IAyo Gram: ir a la página de inicio',
   volver: 'Todos los chats',
   chats: { one: '{n} chat', other: '{n} chats' } as Plural,
   mensajes: { one: '{n} mensaje', other: '{n} mensajes' } as Plural,

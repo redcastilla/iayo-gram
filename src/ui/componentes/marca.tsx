@@ -1,5 +1,6 @@
 import logotipo from '../../../marca/iayo-logotipo.png?inline';
 import { t } from '../../i18n/indice.ts';
+import { conAyuda } from '../iconos.tsx';
 
 /** «IAyo» en texto corrido: siempre con sus dos colores. */
 export function IAyo() {
@@ -11,13 +12,13 @@ export function IAyo() {
   );
 }
 
-export function Cabecera() {
+export function Cabecera({ alInicio }: { alInicio: () => void }) {
   return (
     <header class="cabecera">
-      <div class="marca">
+      <button type="button" class="marca" {...conAyuda(t.irAlInicio)} onClick={alInicio}>
         <img src={logotipo} width="1000" height="479" alt="IAyo" />
         <span>Gram</span>
-      </div>
+      </button>
       <p class="subtitulo">{t.subtitulo}</p>
     </header>
   );
@@ -29,7 +30,7 @@ export function Pie() {
       <p>
         {t.pie.proyecto}{' '}
         <a href="https://iayo.es" target="_blank" rel="noopener noreferrer">
-          <IAyo />
+          <IAyo /> (iayo.es)
         </a>
       </p>
       <p>{t.pie.afiliacion}</p>
