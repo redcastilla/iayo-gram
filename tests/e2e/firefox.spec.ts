@@ -237,7 +237,9 @@ test('Firefox: videomensaje con controles propios y categorías en una fila', as
       ).toBe(true);
 
       await f.pulsar('.tarjeta-vista');
-      await expect.poll(async () => Math.round(Number(await video('duration')))).toBe(4);
+      await expect.poll(() => f.evaluar(`!!document.querySelector('.circulo video')`)).toBe(true);
+      // Con el equipo cargado, Firefox tarda en leer el vídeo.
+      await expect.poll(async () => Math.round(Number(await video('duration'))), { timeout: 20_000 }).toBe(4);
       expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().top >= document.querySelector('.circulo').getBoundingClientRect().bottom`)).toBe(true);
       expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().bottom <= innerHeight`)).toBe(true);
       await f.tecla(' ');

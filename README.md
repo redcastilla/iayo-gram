@@ -75,7 +75,7 @@ Los documentos contienen tus mensajes sin cifrar: guárdalos y compártelos con 
 
 ## Informe técnico
 
-Se crea desde «Leer chat» o desde la ficha, y abarca siempre el chat entero, también lo que esté en la papelera.
+Se crea con el botón de la cabecera del chat, visible en todas las pestañas, y abarca siempre el chat entero, también lo que esté en la papelera.
 
 - El PDF recoge el origen y su integridad, los participantes, la cronología, los adjuntos, el inventario de archivos y
   las referencias citadas (URL, dominios, IP y posibles hashes). Sus enlaces no se pueden pulsar. Se divide en partes de

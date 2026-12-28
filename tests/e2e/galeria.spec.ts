@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, ftruncateSync, openSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aJson, chat, cuenta, mensaje, type Crudo } from '../sinteticos/generador.ts';
+import { archivosDeInforme } from '../sinteticos/informe.ts';
 import { png, tgs, wav, zipSimple } from '../sinteticos/medios.ts';
 import { ATAQUE, crearCarpeta, crearZip } from './apoyo.ts';
 import { dato, test, verFicha } from './base.ts';
@@ -315,4 +316,47 @@ test('en móvil, la galería y el visor caben en la pantalla', async ({ app }, i
   await expect(visor.locator('img')).toBeVisible();
   expect(await visor.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
   for (const nombre of ['Anterior', 'Siguiente', 'Cerrar', 'Descargar']) await expect(visor.getByRole('button', { name: nombre, exact: true })).toBeInViewport();
+});
+
+test('exportar e informe están en todas las pestañas, sin duplicados y siempre en el mismo sitio', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), archivosDeInforme()));
+  const pestanas = dato(app, 'categorias').locator('.categorias-tira button');
+  await expect(pestanas.first()).toBeVisible();
+  const cuantas = await pestanas.count();
+  expect(cuantas).toBeGreaterThan(7);
+  for (const [width, height] of [[1440, 900], [1000, 700], [768, 1024], [500, 740], [360, 740], [320, 568]] as const) {
+    await app.setViewportSize({ width, height });
+    const sitios = new Set<string>();
+    for (let i = 0; i < cuantas; i++) {
+      await pestanas.nth(i).click();
+      await expect(pestanas.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      const donde = `${width} px, ${await pestanas.nth(i).textContent()}`;
+      await expect(app.getByRole('button', { name: 'Exportar chat' }), donde).toHaveCount(1);
+      await expect(app.getByRole('button', { name: 'Informe técnico' }), donde).toHaveCount(1);
+      expect(await app.locator('.del-chat .principal').count(), donde).toBe(1);
+      sitios.add(
+        await app.evaluate(() =>
+          ['exportar', 'informe']
+            .map((p) => {
+              const boton = document.querySelector<HTMLElement>(`[data-prueba="${p}"]`)!;
+              const { x, y, width, height } = boton.getBoundingClientRect();
+              const cabe = x >= 0 && x + width <= innerWidth && boton.scrollWidth <= boton.clientWidth && height < 50;
+              return `${x},${y + scrollY},${width},${height}${cabe ? '' : ' se sale'}`;
+            })
+            .join(' | '),
+        ),
+      );
+      expect(await app.evaluate(() => document.documentElement.scrollWidth - innerWidth), donde).toBeLessThanOrEqual(0);
+    }
+    expect([...sitios], `${width} px`).toHaveLength(1);
+    expect([...sitios][0]).not.toContain('se sale');
+  }
+  // Desde una pestaña cualquiera se abren los dos diálogos.
+  await pestanas.last().click();
+  await dato(app, 'exportar').click();
+  await expect(dato(app, 'exportar-chat')).toBeVisible();
+  await app.keyboard.press('Escape');
+  await expect(dato(app, 'exportar')).toBeFocused();
+  await dato(app, 'informe').click();
+  await expect(dato(app, 'crear-informe')).toBeVisible();
 });

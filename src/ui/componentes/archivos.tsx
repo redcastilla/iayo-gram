@@ -66,7 +66,7 @@ export function Archivos({
   /** Identificadores de los mensajes marcados. */
   marcadores: number[] | undefined;
   seRecuerdan: boolean;
-  /** Título del chat, con sitio para la descarga principal. */
+  /** Título del chat, con una fila para sus botones. */
   encabezado: (accion?: ComponentChildren) => ComponentChildren;
   alMarcar: (id: number, si: boolean) => void;
   /** Guarda la sesión, para encontrarla igual al volver a este chat. */
@@ -205,36 +205,35 @@ export function Archivos({
     'ficha',
   ];
 
-  const informe = (
-    <button type="button" class={vista === 'chat' ? 'boton' : 'boton principal'} data-prueba="informe" disabled={!ficha.mensajes} onClick={() => setInformando(true)}>
-      <Icono nombre="escudo" />
-      {t.informe.titulo}
-    </button>
-  );
-  const descarga = vista === 'ficha' ? informe : vista === 'chat' ? (
-    <div class="acciones">
-      {informe}
-      <button type="button" class="boton principal" data-prueba="exportar" disabled={!ficha.mensajes} onClick={() => setExportando(true)}>
-        <Icono nombre="descargar" />
+  // Un solo botón destacado: el de los archivos a la vista o, si no los hay, el de exportar.
+  const botones = (
+    <>
+      <button type="button" class={esDeArchivos ? 'boton' : 'boton principal'} data-prueba="exportar" disabled={!ficha.mensajes} onClick={() => setExportando(true)}>
+        <Icono nombre="mensajes" />
         {t.documento.boton}
       </button>
-    </div>
-  ) : esDeArchivos && (
-    <button
-      type="button"
-      class="boton principal"
-      data-prueba="descargar-categoria"
-      disabled={!deCategoria.length}
-      onClick={() => comprimir(deCategoria, vista === 'todo' ? t.zip.todo : t.galeria.vistas[vista], vista === 'todo')}
-    >
-      <Icono nombre="descargar" />
-      {t.galeria.descargarCategoria.replace('{detalle}', t.galeria.vistas[vista].toLowerCase().replace('gif', 'GIF'))}
-    </button>
+      <button type="button" class="boton" data-prueba="informe" disabled={!ficha.mensajes} onClick={() => setInformando(true)}>
+        <Icono nombre="escudo" />
+        {t.informe.titulo}
+      </button>
+      {esDeArchivos && (
+        <button
+          type="button"
+          class="boton principal"
+          data-prueba="descargar-categoria"
+          disabled={!deCategoria.length}
+          onClick={() => comprimir(deCategoria, vista === 'todo' ? t.zip.todo : t.galeria.vistas[vista], vista === 'todo')}
+        >
+          <Icono nombre="descargar" />
+          {t.galeria.descargarCategoria.replace('{detalle}', t.galeria.vistas[vista].toLowerCase().replace('gif', 'GIF'))}
+        </button>
+      )}
+    </>
   );
 
   return (
     <>
-      {encabezado(descarga)}
+      {encabezado(botones)}
       <section class="galeria" ref={zona} aria-label={t.galeria.archivosDelChat} data-prueba="galeria">
         <BarraCategorias
           vistas={vistas}

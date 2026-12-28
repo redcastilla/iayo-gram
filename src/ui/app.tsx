@@ -291,8 +291,8 @@ export function App() {
             <Icono nombre="carpeta" />
             {t.abrirOtra}
           </button>
-          {accion}
         </div>
+        {accion && <div class="acciones del-chat">{accion}</div>}
       </div>
     );
 

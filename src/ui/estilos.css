@@ -158,6 +158,8 @@ progress { width: 100%; height: .65rem; accent-color: var(--azul); }
 .encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .encabezado p { margin-top: .3rem; }
 .encabezado > div:first-child { flex: 1 1 18rem; min-width: 0; }
+/* En su propia fila y con el botón que cambia al final: los otros dos no se mueven al cambiar de pestaña. */
+.encabezado .del-chat { flex: 1 1 100%; justify-content: flex-start; }
 
 .selector { display: grid; gap: .85rem; }
 .filtros { display: flex; flex-wrap: wrap; gap: .85rem; }
@@ -554,7 +556,8 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 }
 @media (max-width: 900px) {
   /* El panel pasa a ser un desplegable encima del contenido. */
-  .disposicion { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  /* Sin repartir el alto sobrante: con poco contenido, empujaría la cabecera hacia abajo. */
+  .disposicion { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.25rem; }
   .importaciones { padding: .35rem; }
   .importaciones h2 .solo-escritorio { display: none; }
   .importaciones h2 button { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-radius: .7rem; background: none; font-weight: 600; text-align: left; }
@@ -564,6 +567,9 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 }
 @media (max-width: 480px) {
   .acciones, .acciones .boton { width: 100%; }
+  .encabezado .del-chat { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .del-chat .boton { padding: .5rem .35rem; gap: .35rem; font-size: .95rem; }
+  .del-chat .boton:nth-child(3) { grid-column: 1 / -1; }
   .barra.con-seleccion { position: static; box-shadow: none; }
   .barra .acciones { gap: .5rem; }
   .barra .acciones p { width: 100%; }
@@ -590,6 +596,7 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
   .visor footer .boton { flex: 1 1 auto; width: auto; min-height: 2.5rem; padding: .3rem .6rem; }
 }
 @media (max-width: 340px) {
+  .del-chat .boton:not(:nth-child(3)) .icono { display: none; }
   .visor footer .boton { gap: .35rem; padding: .3rem .4rem; font-size: .92rem; }
 }
 @media (max-height: 500px) {
