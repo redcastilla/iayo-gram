@@ -1,10 +1,12 @@
 import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js/lib/zip-core.js';
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ADJUNTOS_CONVERSACION, CONVERSACION } from '../sinteticos/conversacion.ts';
 import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
+import { archivosDeInforme } from '../sinteticos/informe.ts';
 import { png, tgs, videomensaje } from '../sinteticos/medios.ts';
 import { APP, ATAQUE, CHAT, CHAT_HTML, CUENTA, CUENTA_HTML, crearCarpeta, crearZip } from './apoyo.ts';
 
@@ -19,7 +21,7 @@ const RUTA =
   );
 
 // Dos Firefox arrancando a la vez, junto a los demás navegadores, pueden agotar el tiempo.
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 type Objeto = Record<string, unknown>;
 
@@ -124,7 +126,8 @@ class Firefox {
 
   async cerrar(): Promise<void> {
     const fin = new Promise((ok) => this.proceso.on('exit', ok));
-    await this.orden('browser.close').catch(() => this.proceso.kill());
+    void this.orden('browser.close').catch(() => this.proceso.kill());
+    // A veces se cierra sin llegar a responder.
     await Promise.race([fin, new Promise((ok) => setTimeout(ok, 5000))]);
     if (this.proceso.exitCode === null) this.proceso.kill();
   }
@@ -313,6 +316,52 @@ test('Firefox: analiza un chat, abre los mensajes de una cifra y vuelve', async 
     await expect.poll(() => f.evaluar(`document.querySelectorAll('[data-prueba="lista-mensajes"] .hallazgo').length`)).toBe(2);
     await f.evaluar(`document.querySelector('[data-prueba="lista-mensajes"] > button').click()`);
     await expect.poll(() => f.evaluar(`document.activeElement?.dataset.dato ?? ''`)).toBe('palabras-paella');
+    expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
+  } finally {
+    await f.cerrar();
+  }
+});
+
+test('Firefox: informe técnico con sus huellas', async ({}, info) => {
+  test.skip(!RUTA, 'Firefox no está instalado');
+  const f = await Firefox.abrir(info.outputPath('perfil'));
+  try {
+    const archivos = archivosDeInforme();
+    const origen = await crearZip(info.outputPath('v.zip'), archivos);
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', origen);
+    await expect.poll(() => f.texto('categorias')).toContain('Ficha');
+    await f.evaluar(`document.querySelector('.categorias-tira button:last-child').click()`);
+    await f.evaluar(`HTMLAnchorElement.prototype.click = function () { window.descarga = this.download }`);
+    await f.evaluar(`(() => { const crear = URL.createObjectURL; URL.createObjectURL = (b) => { window.creado = b; return crear.call(URL, b) } })()`);
+    await expect.poll(() => f.evaluar(`!!document.querySelector('[data-prueba="informe"]')`)).toBe(true);
+    await f.pulsar('[data-prueba="informe"]');
+    await expect.poll(() => f.texto('crear-informe')).toContain('peritaje informático');
+    await f.pulsar('.exportar [type="submit"]');
+    await expect.poll(() => f.texto('huella')).toMatch(/^[0-9a-f]{64}$/);
+    expect(await f.evaluar('window.descarga')).toMatch(/^iayo-gram-informe-técnico-piso-de-ejemplo-.*\.zip$/);
+    const base64 = String(await f.evaluar(`new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.readAsDataURL(window.creado) })`));
+    const zip = new Map<string, Uint8Array>();
+    for (const e of await new ZipReader(new BlobReader(new Blob([Buffer.from(base64, 'base64')]))).getEntries()) {
+      if (!e.directory) zip.set(e.filename, await e.getData(new Uint8ArrayWriter(), { checkSignature: true }));
+    }
+    const huellaDe = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+    const manifest = JSON.parse(Buffer.from(zip.get('manifest.json')!).toString('utf8'));
+    expect(await f.texto('huella')).toBe(huellaDe(zip.get('manifest.json')!));
+    expect(manifest.origen.sha256).toBe(huellaDe(readFileSync(origen)));
+    expect(manifest.pdf[0].sha256).toBe(huellaDe(zip.get(manifest.pdf[0].nombre)!));
+    for (const a of manifest.archivos) expect(a.sha256, a.ruta).toBe(huellaDe(archivos[a.ruta.replace('ChatExport/', '')]!));
+    const pdf = await getDocument({ data: new Uint8Array(zip.get(manifest.pdf[0].nombre)!), verbosity: 0 }).promise;
+    let texto = '';
+    for (let i = 1; i <= pdf.numPages; i++) texto += (await (await pdf.getPage(i)).getTextContent()).items.map((x) => ('str' in x ? x.str : '')).join('');
+    expect(texto).toContain('Zona horaria de los mensajes');
+    expect(texto).toContain('Инна Выдуманная');
+    await pdf.loadingTask.destroy();
+    // Sin tocar el portapapeles de verdad de quien pasa los tests.
+    await f.evaluar(`navigator.clipboard.writeText = async (x) => { window.copiado = x }`);
+    await f.pulsar('[data-prueba="informe-listo"] .boton:not(.principal)');
+    await expect.poll(() => f.texto('copia')).toBe('Huella copiada.');
+    expect(await f.evaluar('window.copiado')).toBe(await f.texto('huella'));
     expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
   } finally {
     await f.cerrar();

@@ -139,7 +139,9 @@ test('mientras se abre algo, el logotipo lo cancela y lleva al inicio', async ({
 test('explica qué se puede hacer, cumple el contraste AA y no carga nada de fuera', async ({ app }) => {
   await expect(dato(app, 'funciones').getByRole('heading')).toHaveText(['Leer y buscar', 'Galería', 'Exportar', 'Analizar']);
   await expect(app.locator('.local')).toContainText('Todo se queda en tu equipo');
-  await expect(app.locator('.pie')).toContainText('Un proyecto de IAyo (iayo.es)');
+  // El enlace sigue ahí, pero ni la dirección ni el subrayado se ven.
+  await expect(app.locator('.pie p').first()).toHaveText('Un proyecto de IAyo');
+  await expect(app.locator('.pie a')).toHaveCSS('text-decoration-line', 'none');
   await expect(app.locator('.pie')).toContainText('No está afiliado a Telegram.');
   await expect(app.locator('.pie a')).toHaveAttribute('href', 'https://iayo.es');
   const flojos = await app.evaluate(() => {

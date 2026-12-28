@@ -20,6 +20,8 @@ JSON: el HTML trae menos datos.
   Cada cifra lleva a sus mensajes y cada apartado se descarga en CSV.
 - **Exportar conversaciones** a HTML, PDF, TXT y CSV: enteras, los resultados de una búsqueda, los marcadores o un
   intervalo de fechas, con fotos o sin ellas.
+- **Informe técnico** de un chat: un PDF y un `manifest.json` con la huella SHA-256 de cada archivo, todos los mensajes,
+  los adjuntos que faltan y las direcciones, IP y hashes citados.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
 - **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
   tu exportación.
@@ -70,6 +72,25 @@ mensajes, o menos si hay muchas fotos. Las fotos de la papelera no se incluyen. 
 PDF como dos letras, porque el sistema no trae su dibujo.
 
 Los documentos contienen tus mensajes sin cifrar: guárdalos y compártelos con el mismo cuidado que el chat.
+
+## Informe técnico
+
+Se crea desde «Leer chat» o desde la ficha, y abarca siempre el chat entero, también lo que esté en la papelera.
+
+- El PDF recoge el origen y su integridad, los participantes, la cronología, los adjuntos, el inventario de archivos y
+  las referencias citadas (URL, dominios, IP y posibles hashes). Sus enlaces no se pueden pulsar. Se divide en partes de
+  5.000 mensajes.
+- `manifest.json` contiene lo mismo para leerlo con un programa, más la huella de cada PDF. Los nombres de sus campos no
+  cambian con el idioma.
+- Al terminar se muestra la huella de `manifest.json`. No está dentro del ZIP: anótala aparte para comprobar más
+  adelante que nada ha cambiado. En Windows, con `Get-FileHash manifest.json`; en macOS, `shasum -a 256 manifest.json`;
+  en Linux, `sha256sum manifest.json`.
+- Sin la casilla «Incluir el texto de los mensajes» no sale lo que se escribió, pero sí las referencias que contenía.
+- En una cuenta completa solo se detallan los archivos de ese chat; de los demás se indica cuántos son. Eso sí, la huella
+  del origen es la de toda la exportación.
+
+El informe describe los archivos que se abrieron: no demuestra que la exportación sea auténtica, ni lleva firma
+electrónica o sello de tiempo. Para aportarlo como prueba puede hacer falta un peritaje informático.
 
 ## Descargas grandes
 

@@ -34,6 +34,7 @@ import { BarraCategorias } from './categorias.tsx';
 import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
 import { ExportarChat } from './exportar.tsx';
+import { CrearInforme } from './informe.tsx';
 import { Lector } from './lector.tsx';
 import { ICONOS, IconoDe, Previa, Reproductor, formatoDe } from './medios.tsx';
 import { Ventana } from './ventana.tsx';
@@ -80,6 +81,7 @@ export function Archivos({
   const [salto, setSalto] = useState(0);
   const [nota, setNota] = useState<{ texto: string; deshacer?: string[] } | null>(null);
   const [exportando, setExportando] = useState(false);
+  const [informando, setInformando] = useState(false);
   const zona = useRef<HTMLElement>(null);
 
   useEffect(() => alCambiar(sesion), [sesion]);
@@ -203,11 +205,20 @@ export function Archivos({
     'ficha',
   ];
 
-  const descarga = vista === 'chat' ? (
-    <button type="button" class="boton principal" data-prueba="exportar" disabled={!ficha.mensajes} onClick={() => setExportando(true)}>
-      <Icono nombre="descargar" />
-      {t.documento.boton}
+  const informe = (
+    <button type="button" class={vista === 'chat' ? 'boton' : 'boton principal'} data-prueba="informe" disabled={!ficha.mensajes} onClick={() => setInformando(true)}>
+      <Icono nombre="escudo" />
+      {t.informe.titulo}
     </button>
+  );
+  const descarga = vista === 'ficha' ? informe : vista === 'chat' ? (
+    <div class="acciones">
+      {informe}
+      <button type="button" class="boton principal" data-prueba="exportar" disabled={!ficha.mensajes} onClick={() => setExportando(true)}>
+        <Icono nombre="descargar" />
+        {t.documento.boton}
+      </button>
+    </div>
   ) : esDeArchivos && (
     <button
       type="button"
@@ -459,6 +470,17 @@ export function Archivos({
               setAbierta(enVisor.length === 1 ? null : Math.min(abierta, enVisor.length - 2));
             }}
             alCerrar={() => setAbierta(null)}
+          />
+        )}
+        {informando && (
+          <CrearInforme
+            chat={chat}
+            alCerrar={() => setInformando(false)}
+            alCrear={(conTexto) => {
+              setInformando(false);
+              const titulo = nombreDeChat(chat);
+              pedirZip({ contenido: { informe: { clave, titulo, conTexto } }, bytes: 0, nombre: `${t.informe.archivo} ${titulo}` });
+            }}
           />
         )}
         {exportando && (

@@ -15,7 +15,7 @@ import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../export
 import { indexarJson, leerLote, lectorDeBlob, type ChatIndexado, type LectorBytes } from '../formatos/json/escaner.ts';
 import { normalizarMensaje } from '../formatos/json/mensajes.ts';
 import { crearInforme } from '../informe/informe.ts';
-import type { AjustesInforme, Informe, Procedencia } from '../informe/tipos.ts';
+import type { AjustesInforme, Informe, InformeComprimido, Procedencia } from '../informe/tipos.ts';
 import { ErrorApp, comprobarCancelacion } from '../modelo/errores.ts';
 import { textoBuscable } from '../modelo/mensajes.ts';
 import { palabrasDe } from '../modelo/texto.ts';
@@ -421,6 +421,16 @@ export class Servicio {
       { almacen, resumen, titulo, procedencia, hermanos, coleccion: this.archivos(), zip: this.zipAbierto },
       { ...ajustes, dibujar, senal, alAvanzar: (fase, hechos, total) => alProgresar?.({ fase, hechos, total }) },
     );
+  }
+
+  async informeEnZip(clave: string, titulo: string, ajustes: AjustesInforme, opciones: Opciones = {}, dibujar?: Dibujar): Promise<InformeComprimido> {
+    const { pdf, manifest } = await this.informe(clave, titulo, ajustes, opciones, dibujar);
+    const zip = crearZipDe(undefined, opciones.senal);
+    // El PDF ya va comprimido.
+    for (const d of pdf) await zip.anadir(d.nombre, d.blob, false);
+    await zip.anadir(manifest.nombre, manifest.blob, true);
+    comprobarCancelacion(opciones.senal);
+    return { zip: (await zip.cerrar())!, sha256: manifest.sha256 };
   }
 
   private archivos(): Coleccion {

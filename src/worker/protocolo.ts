@@ -1,6 +1,7 @@
 import type { Ajustes, Analisis, Condiciones, Seccion } from '../analisis/tipos.ts';
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
 import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
+import type { InformeComprimido } from '../informe/tipos.ts';
 import type { CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, Galeria, HallazgosChat, Mensaje, ResultadoAbrir, Situado } from '../modelo/tipos.ts';
 import type { EntradaZip, ResultadoZip } from './comprimir.ts';
@@ -28,6 +29,7 @@ export interface Operaciones {
   zip: { datos: { entradas: EntradaZip[]; salida?: WritableStream<Uint8Array> }; resultado: ResultadoZip };
   contar: { datos: { clave: string; alcance: Alcance }; resultado: number };
   fotos: { datos: Record<never, never>; resultado: number };
+  informe: { datos: { clave: string; titulo: string; conTexto: boolean }; resultado: InformeComprimido };
   exportar: { datos: { pedido: PedidoExportacion; salida?: WritableStream<Uint8Array> }; resultado: ResultadoExportacion };
 }
 export type Operacion = keyof Operaciones;

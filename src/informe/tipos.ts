@@ -93,6 +93,12 @@ export interface DocumentoInforme {
   sha256: string;
 }
 
+export interface InformeComprimido {
+  zip: Blob;
+  /** La de `manifest.json`. */
+  sha256: string;
+}
+
 export interface Informe {
   pdf: DocumentoInforme[];
   manifest: DocumentoInforme;

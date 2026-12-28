@@ -30,7 +30,7 @@ export function Pie() {
       <p>
         {t.pie.proyecto}{' '}
         <a href="https://iayo.es" target="_blank" rel="noopener noreferrer">
-          <IAyo /> (iayo.es)
+          <IAyo />
         </a>
       </p>
       <p>{t.pie.afiliacion}</p>

@@ -46,11 +46,11 @@ export function descargar(blob: Blob, nombre: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** Archivos tal cual, o conversaciones escritas en documentos. */
-export type Contenido = { entradas: EntradaZip[] } | { pedido: PedidoExportacion };
+/** Archivos tal cual, conversaciones escritas en documentos o el informe técnico de un chat. */
+export type Contenido = { entradas: EntradaZip[] } | { pedido: PedidoExportacion } | { informe: { clave: string; titulo: string; conTexto: boolean } };
 
-/** Archivos que faltan en un ZIP, o cuántas fotos en los documentos. */
-export type Descargado = { fallidos: string[] } | { fallidas: number };
+/** Archivos que faltan en un ZIP, cuántas fotos en los documentos o la huella de `manifest.json`. */
+export type Descargado = { fallidos: string[] } | { fallidas: number } | { sha256: string };
 
 /** @param destino Nombre sin extensión, que depende de si hace falta un ZIP, o dónde escribirlo. */
 export async function descargarZip(
@@ -59,6 +59,11 @@ export async function descargarZip(
   destino: string | FileSystemFileHandle,
   opciones: { senal: AbortSignal; alProgresar: (p: Progreso) => void },
 ): Promise<Descargado> {
+  if ('informe' in contenido) {
+    const resultado = await pedir('informe', contenido.informe, opciones);
+    descargar(resultado.zip, `${destino as string}.zip`);
+    return resultado;
+  }
   if (typeof destino === 'string') {
     if ('pedido' in contenido) {
       const resultado = await pedir('exportar', contenido, opciones);

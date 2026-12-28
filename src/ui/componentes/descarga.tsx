@@ -7,6 +7,7 @@ import { EXTENSION_GRANDE, ZIP_GRANDE, descargarZip, guardarComo, puedeGuardarCo
 import { nombreDeZip } from '../nombres.ts';
 import { BarraProgreso } from './carga.tsx';
 import { Dialogo } from './dialogo.tsx';
+import { InformeListo } from './informe.tsx';
 
 export interface PeticionZip {
   contenido: Contenido;
@@ -28,9 +29,11 @@ interface EnMarcha {
 export function useDescargaZip(ocupados: ReadonlySet<string>, alTerminar: (r: Resultado) => void) {
   const [pregunta, setPregunta] = useState<PeticionZip | null>(null);
   const [marcha, setMarcha] = useState<EnMarcha | null>(null);
+  /** La de `manifest.json`, al terminar un informe. */
+  const [huella, setHuella] = useState<string | null>(null);
 
   async function empezar({ contenido, nombre: parte, cliente }: PeticionZip, enDisco: boolean) {
-    const textos = 'pedido' in contenido ? t.documento : t.zip;
+    const textos = 'informe' in contenido ? t.informe.dialogo : 'pedido' in contenido ? t.documento : t.zip;
     const nombre = nombreDeZip(parte, new Date(), ocupados, enDisco ? EXTENSION_GRANDE : '.zip');
     const control = new AbortController();
     try {
@@ -39,8 +42,9 @@ export function useDescargaZip(ocupados: ReadonlySet<string>, alTerminar: (r: Re
       setPregunta(null);
       if (destino === null) return;
       const alProgresar = (progreso: Progreso) => setMarcha({ progreso, control });
-      alProgresar({ fase: 'pedido' in contenido ? 'exportando' : 'comprimiendo', hechos: 0, total: 0 });
+      alProgresar({ fase: 'informe' in contenido ? 'huellas' : 'pedido' in contenido ? 'exportando' : 'comprimiendo', hechos: 0, total: 0 });
       const resultado = await descargarZip(cliente?.pedir ?? pedir, contenido, destino, { senal: control.signal, alProgresar });
+      if ('sha256' in resultado) return setHuella(resultado.sha256);
       if ('fallidas' in resultado) {
         alTerminar({ texto: resultado.fallidas ? plural(t.documento.fallidas, resultado.fallidas) : t.documento.guardado });
         return;
@@ -73,7 +77,9 @@ export function useDescargaZip(ocupados: ReadonlySet<string>, alTerminar: (r: Re
 
   const enDisco = puedeGuardarComo();
   const documentos = pregunta && 'pedido' in pregunta.contenido;
-  const dialogo = marcha ? (
+  const dialogo = huella !== null ? (
+    <InformeListo huella={huella} alCerrar={() => setHuella(null)} />
+  ) : marcha ? (
     <Dialogo etiqueta={t.zip.titulo} clase="dialogo" prueba="descargando" alCerrar={() => marcha.control.abort()}>
       <BarraProgreso progreso={marcha.progreso} alCancelar={() => marcha.control.abort()} />
     </Dialogo>

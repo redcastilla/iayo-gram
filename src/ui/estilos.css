@@ -200,7 +200,8 @@ thead th:not(:first-child), td { text-align: right; }
 tbody th, td { padding: .55rem 0; border-top: 1px solid var(--borde); }
 
 .pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; }
-.pie a { color: var(--azul); }
+.pie a { color: var(--azul); text-decoration: none; }
+.pie a:hover, .pie a:focus-visible { text-decoration: underline; }
 
 button:disabled { opacity: .5; cursor: default; }
 .boton.peligro { border-color: var(--granate); color: var(--granate); }
@@ -418,6 +419,8 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 .opcion:hover:not(:has(:disabled)) { background: var(--azul-suave); }
 .opcion input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; accent-color: var(--azul); }
 .opcion .tenue { display: block; font-size: .92rem; }
+.huella { display: grid; gap: .3rem; }
+.huella code { padding: .6rem .7rem; border: 1px solid var(--borde); border-radius: .6rem; background: var(--fondo); overflow-wrap: anywhere; user-select: all; }
 .opciones-formato { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr)); }
 .intervalo { display: flex; flex-wrap: wrap; gap: .75rem; padding: .25rem .5rem .6rem 2.45rem; }
 .intervalo .campo { flex: 1 1 9rem; min-width: 0; }
