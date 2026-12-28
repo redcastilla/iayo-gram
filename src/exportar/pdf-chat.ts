@@ -1,4 +1,4 @@
-import { diaLargo, hora, numero, t } from '../i18n/indice.ts';
+import { diaLargo, enFrase, hora, numero, t } from '../i18n/indice.ts';
 import { destinoOculto, enlaceDe, enlaceSeguro } from '../modelo/enlaces.ts';
 import type { Fragmento } from '../modelo/tipos.ts';
 import { WEB } from '../version.ts';
@@ -65,7 +65,7 @@ export function escritorPdf({ titulo, lineas, creado, version }: Cabecera, idiom
   const adjunto = (a: Entrada['adjuntos'][number], fotos: ReadonlyMap<string, Foto | null>) => {
     const foto = a.foto === null ? undefined : fotos.get(a.foto);
     if (foto) pdf.foto(a.foto!, foto, { sangria: 10 });
-    const notas = [a.detalle, foto === null && t.documento.fotoIlegible, a.oculto && t.documento.oculto.toLowerCase()].filter(Boolean).join(' · ');
+    const notas = [a.detalle, foto === null && t.documento.fotoIlegible, a.oculto && enFrase(t.documento.oculto)].filter(Boolean).join(' · ');
     pdf.parrafo([{ texto: a.etiqueta }, { texto: notas && ` (${notas})`, color: TENUE }], NOTA);
   };
 

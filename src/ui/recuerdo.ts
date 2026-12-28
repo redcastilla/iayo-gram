@@ -122,12 +122,12 @@ const leer = <T>(nombre: Almacen, pedir: (almacen: IDBObjectStore) => IDBRequest
 
 export const leerRecordadas = (): Promise<Recordada[] | null> => leer(ALMACEN, (almacen) => almacen.getAll());
 
-/** El tema elegido a mano. */
+/** El idioma y el tema elegidos a mano. */
 export type Ajustes = Record<string, string | null>;
 export const leerAjustes = async (): Promise<Ajustes | null> => (await leer<Ajustes | undefined>(AJUSTES, (almacen) => almacen.get('elegidos'))) ?? null;
 /** `false` si la casilla no está activada: entonces no se guarda nada. */
-export const guardarAjustes = ({ tema = null }: Ajustes): Promise<boolean> =>
-  enOrden(async () => (await existe()) && escribir((almacen) => almacen.put({ tema }, 'elegidos'), false, AJUSTES));
+export const guardarAjustes = ({ idioma = null, tema = null }: Ajustes): Promise<boolean> =>
+  enOrden(async () => (await existe()) && escribir((almacen) => almacen.put({ idioma, tema }, 'elegidos'), false, AJUSTES));
 
 export const activarRecuerdo = (lista: Recordada[]): Promise<boolean> =>
   enOrden(() => escribir((almacen) => lista.forEach((r) => almacen.put(soloLoPrevisto(r))), true));

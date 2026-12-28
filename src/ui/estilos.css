@@ -86,6 +86,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .marca img { height: 2.75rem; width: auto; margin: 0 .4rem -.75rem 0; vertical-align: baseline; }
 .subtitulo { margin-left: auto; color: var(--texto-tenue); font-size: .95rem; }
 .ajustes { display: flex; align-items: center; gap: .5rem; }
+.idioma { position: relative; display: inline-flex; align-items: center; }
+.idioma .icono { position: absolute; left: .7rem; pointer-events: none; }
+.idioma select { min-height: 2.5rem; padding: 0 .5rem 0 2.4rem; border: 1px solid var(--borde); border-radius: .7rem; background: var(--superficie); color: var(--texto); font: inherit; }
+.idioma select:hover { background: var(--fondo); }
 .ajustes .redondo { border: 1px solid var(--borde); }
 /* El logotipo no se recolorea: una placa clara lo hace legible sobre oscuro. */
 [data-tema='oscuro'] .marca { display: inline-flex; align-items: center; }
@@ -249,6 +253,9 @@ th { text-align: left; font-weight: 400; }
 thead th { color: var(--texto-tenue); padding-bottom: .5rem; }
 thead th:not(:first-child), td { text-align: right; }
 tbody th, td { padding: .55rem 0; border-top: 1px solid var(--borde); }
+/* Con ampliación o en un móvil estrecho, los nombres largos se parten por sílabas. */
+tbody th, thead th { hyphens: auto; overflow-wrap: anywhere; }
+td, thead th:not(:first-child) { padding-left: .6rem; }
 
 .pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; }
 .pie a { color: var(--azul); text-decoration: none; }
@@ -274,6 +281,7 @@ input[type='checkbox'] { width: 1.3rem; height: 1.3rem; margin: 0; accent-color:
 .categorias-tira button:last-child { margin-right: auto; }
 .categorias-tira button:hover { background: var(--fondo); }
 .categorias-tira [aria-pressed='true'], .categorias-tira [aria-pressed='true']:hover { position: sticky; left: 0; right: 0; z-index: 1; background: var(--azul-suave); border-color: var(--azul); color: var(--azul); font-weight: 600; }
+.categorias-tira.suelta [aria-pressed='true'] { position: static; }
 .categorias-tira :focus-visible { outline-offset: -3px; }
 .categorias .cantidad { color: var(--texto-tenue); font-size: .9rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .categorias .flecha { border: 1px solid var(--azul); color: var(--azul); }
@@ -606,6 +614,9 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
   .marca { font-size: 1.4rem; }
   .marca img { height: 2.2rem; margin-bottom: -.6rem; }
   .ajustes { margin-left: auto; }
+  /* Solo el icono: la lista se despliega igual. */
+  .idioma select { width: 2.6rem; padding: 0; color: transparent; appearance: none; }
+  .idioma option { color: var(--texto); }
   [data-tema='oscuro'] .marca img { height: 2.5rem; }
   .disposicion { padding-top: .85rem; gap: .85rem; }
   .continuar { padding: .75rem; }

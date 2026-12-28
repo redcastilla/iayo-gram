@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cambio, porcentaje, textoReaccion } from '../../analisis/csv.ts';
 import type { Ajustes, Analisis, Condiciones, Cuenta, Destacado, DePersona, Lista, Rango, Seccion, Unidad } from '../../analisis/tipos.ts';
-import { IDIOMA, numero, plural, rangoDeDias, t } from '../../i18n/indice.ts';
+import { numero, plural, porIdioma, rangoDeDias, t } from '../../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
 import { clavePersona } from '../../modelo/mensajes.ts';
 import type { ClaseAdjunto, FichaChat, ResumenChat, Situado } from '../../modelo/tipos.ts';
@@ -19,7 +19,6 @@ import { BarraProgreso } from './carga.tsx';
 import { Barras, Dato, MapaDeCalor, franjaDe } from './graficos.tsx';
 import { Hallazgo } from './lector.tsx';
 
-const textos = t.analisis;
 const con = (plantilla: string, detalle: string) => plantilla.replace('{detalle}', () => detalle);
 const MAX_PERSONAS = 1000;
 /** Elementos de cada clasificación antes de pulsar «Ver más», y cuántos añade. */
@@ -30,8 +29,9 @@ const CON_TEXTO = ['reaccionados', 'respondidos'] as const;
 
 type Leidos = ReadonlyMap<number, Situado>;
 const porPosicion = (mensajes: Situado[]): Leidos => new Map(mensajes.map((s) => [s.posicion, s]));
-const decimales = new Intl.NumberFormat(IDIOMA, { maximumFractionDigits: 1 });
-const conSigno = new Intl.NumberFormat(IDIOMA, { maximumFractionDigits: 1, signDisplay: 'exceptZero', useGrouping: 'always' });
+const enTantoPorCiento = porIdioma((idioma) => new Intl.NumberFormat(idioma, { style: 'percent', maximumFractionDigits: 1 }));
+const conSigno = porIdioma((idioma) => new Intl.NumberFormat(idioma, { signDisplay: 'exceptZero', useGrouping: 'always' }));
+const cambioEnTanto = porIdioma((idioma) => new Intl.NumberFormat(idioma, { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero', useGrouping: 'always' }));
 
 interface Propiedades {
   ficha: FichaChat;
@@ -91,9 +91,9 @@ export function VistaAnalisis(propiedades: Propiedades) {
   if (parado) {
     return (
       <div class="panel vacio">
-        <p>{textos.parado}</p>
+        <p>{t.analisis.parado}</p>
         <button type="button" class="boton" onClick={analizar}>
-          {textos.analizar}
+          {t.analisis.analizar}
         </button>
       </div>
     );
@@ -125,15 +125,15 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
   /** Abre los mensajes de una cifra. Recuerda dónde se estaba, para volver. */
   const abrir = (dato: string, titulo: string, condiciones: Omit<Condiciones, 'rango'>, rango: Rango = ajustes.rango) => {
     const quien = nombreDe(condiciones.persona ?? null);
-    const conPersona = quien && !titulo.includes(quien) ? textos.lista.dePersona.replace('{detalle}', () => titulo).replace('{persona}', () => quien) : titulo;
+    const conPersona = quien && !titulo.includes(quien) ? t.analisis.lista.dePersona.replace('{detalle}', () => titulo).replace('{persona}', () => quien) : titulo;
     alCambiar({ lista: { titulo: conPersona, condiciones: { ...condiciones, rango }, vistos: 0, actual: null }, regreso: { arriba: scrollY, dato } });
   };
 
   const descargarCifras = async (seccion: Seccion) => {
     try {
       const archivo = await pedir('cifras', { clave, seccion, ajustes });
-      descargar(archivo, nombreDeZip(`${nombreDeChat(chat)} ${textos.secciones[seccion]}`, new Date(), ocupados, '.csv'));
-      alAvisar(con(textos.descargado, textos.secciones[seccion]));
+      descargar(archivo, nombreDeZip(`${nombreDeChat(chat)} ${t.analisis.secciones[seccion]}`, new Date(), ocupados, '.csv'));
+      alAvisar(con(t.analisis.descargado, t.analisis.secciones[seccion]));
     } catch (error) {
       alFallar(codigoDe(error));
     }
@@ -181,7 +181,7 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
       (c, maximo) => {
         const dato = `${id}-${c.clave}`;
         return (
-          <Dato key={dato} id={dato} nombre={nombre(c.clave)} valor={plural(textos.veces, c.veces)} parte={c.veces / maximo} alPulsar={() => alPulsar(c, dato)}>
+          <Dato key={dato} id={dato} nombre={nombre(c.clave)} valor={plural(t.analisis.veces, c.veces)} parte={c.veces / maximo} alPulsar={() => alPulsar(c, dato)}>
             {extra?.(c)}
           </Dato>
         );
@@ -189,8 +189,8 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
       (c) => c.veces,
     );
   const elegirPersona = (valor: string | null, alElegir: (persona: string | null) => void) => (
-    <Opcion etiqueta={textos.persona} valor={valor ?? ''} alElegir={(v) => alElegir(v || null)}>
-      <option value="">{textos.todas}</option>
+    <Opcion etiqueta={t.analisis.persona} valor={valor ?? ''} alElegir={(v) => alElegir(v || null)}>
+      <option value="">{t.analisis.todas}</option>
       {participantes.slice(0, MAX_PERSONAS).map((p) => (
         <option key={clavePersona(p)} value={clavePersona(p)}>
           {nombrePersona(p)}
@@ -201,7 +201,7 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
   const unidades = (lista: readonly Unidad[]) =>
     lista.map((u) => (
       <option key={u} value={u}>
-        {textos.unidades[u]}
+        {t.analisis.unidades[u]}
       </option>
     ));
 
@@ -216,14 +216,14 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
       <dl class="cifras" data-prueba="cifras">
         {(['mensajes', 'participantes', 'diasActivos', 'adjuntos'] as const).map((c) => (
           <div key={c}>
-            <dt>{textos.cifras[c]}</dt>
+            <dt>{t.analisis.cifras[c]}</dt>
             <dd>{numero(datos[c])}</dd>
           </div>
         ))}
       </dl>
       <Notas datos={datos} ficha={ficha} />
       {!datos.mensajes ? (
-        <p class="panel">{ajustes.rango.tipo === 'todo' ? textos.vacioTotal : textos.vacio}</p>
+        <p class="panel">{ajustes.rango.tipo === 'todo' ? t.analisis.vacioTotal : t.analisis.vacio}</p>
       ) : (
         <>
           {apartado(
@@ -239,7 +239,7 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
               />
             ),
             <>
-              <Opcion etiqueta={textos.agrupar} valor={datos.evolucion.unidad} alElegir={(v) => ajustar({ evolucion: { ...evolucion, unidad: v as Unidad } })}>
+              <Opcion etiqueta={t.analisis.agrupar} valor={datos.evolucion.unidad} alElegir={(v) => ajustar({ evolucion: { ...evolucion, unidad: v as Unidad } })}>
                 {unidades(datos.evolucion.unidades)}
               </Opcion>
               {elegirPersona(evolucion.persona, (persona) => ajustar({ evolucion: { ...evolucion, persona } }))}
@@ -253,12 +253,12 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
               dePersonas(
                 'participacion',
                 datos.participacion,
-                (p, dato) => abrir(dato, con(textos.lista.persona, nombrePersona(p)), { persona: p.clave }),
+                (p, dato) => abrir(dato, con(t.analisis.lista.persona, nombrePersona(p)), { persona: p.clave }),
                 (p) => (
                   <button
                     type="button"
                     class="redondo"
-                    {...conAyuda(con(textos.verEvolucion, nombrePersona(p)))}
+                    {...conAyuda(con(t.analisis.verEvolucion, nombrePersona(p)))}
                     onClick={() => {
                       ajustar({ evolucion: { ...evolucion, persona: p.clave } });
                       const titulo = document.getElementById('analisis-evolucion');
@@ -269,7 +269,7 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                     <Icono nombre="analisis" />
                   </button>
                 ),
-                (p) => `${numero(p.mensajes)} · ${decimales.format(porcentaje(p.mensajes, datos.mensajes)!)} %`,
+                (p) => `${numero(p.mensajes)} · ${enTantoPorCiento().format(porcentaje(p.mensajes, datos.mensajes)! / 100)}`,
               ),
             )}
             {apartado('picos', !datos.picos.total, () =>
@@ -289,13 +289,13 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
             () => <Comparar datos={datos} unidad={comparacion.unidad} abrir={abrir} mostrados={ampliadas.comparacion ?? POCOS} alAmpliar={(n) => alCambiar({ ampliadas: { ...ampliadas, comparacion: n } })} />,
             datos.comparacion && (
               <>
-                <Opcion etiqueta={textos.agrupar} valor={comparacion.unidad} alElegir={(v) => ajustar({ comparacion: { unidad: v as Exclude<Unidad, 'dia'>, a: null, b: null } })}>
+                <Opcion etiqueta={t.analisis.agrupar} valor={comparacion.unidad} alElegir={(v) => ajustar({ comparacion: { unidad: v as Exclude<Unidad, 'dia'>, a: null, b: null } })}>
                   {unidades(['semana', 'mes', 'anyo'])}
                 </Opcion>
                 {(['a', 'b'] as const).map((cual) => (
                   <Opcion
                     key={cual}
-                    etiqueta={cual === 'a' ? textos.primero : textos.segundo}
+                    etiqueta={cual === 'a' ? t.analisis.primero : t.analisis.segundo}
                     valor={String(elegidos[cual])}
                     alElegir={(v) => ajustar({ comparacion: { ...comparacion, ...elegidos, [cual]: Number(v) } })}
                   >
@@ -317,17 +317,17 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                 {palabras.ocultas.length > 0 && (
                   <div class="ocultas" data-prueba="ocultas">
                     <p>
-                      <strong>{plural(textos.ocultas, palabras.ocultas.length)}.</strong> <span class="tenue">{textos.ocultasTemporales}</span>
+                      <strong>{plural(t.analisis.ocultas, palabras.ocultas.length)}.</strong> <span class="tenue">{t.analisis.ocultasTemporales}</span>
                     </p>
                     <div class="pastillas">
                       {palabras.ocultas.map((p) => (
-                        <button key={p} type="button" aria-label={con(textos.mostrar, p)} onClick={() => mostrarPalabra(p)}>
+                        <button key={p} type="button" aria-label={con(t.analisis.mostrar, p)} onClick={() => mostrarPalabra(p)}>
                           {p} <Icono nombre="restaurar" />
                         </button>
                       ))}
                       {palabras.ocultas.length > 1 && (
                         <button type="button" onClick={() => ajustar({ palabras: { ...palabras, ocultas: [] } })}>
-                          {textos.mostrarTodas}
+                          {t.analisis.mostrarTodas}
                         </button>
                       )}
                     </div>
@@ -335,18 +335,18 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                 )}
                 <div class="columnas">
                   <div>
-                    <h3>{textos.palabrasTitulo}</h3>
-                    {deTerminos('palabras', datos.palabras, (c, dato) => abrir(dato, con(textos.lista.palabra, c.clave), { palabra: c.clave, ...dePalabras }), {
+                    <h3>{t.analisis.palabrasTitulo}</h3>
+                    {deTerminos('palabras', datos.palabras, (c, dato) => abrir(dato, con(t.analisis.lista.palabra, c.clave), { palabra: c.clave, ...dePalabras }), {
                       extra: (c) => (
-                        <button type="button" class="redondo" {...conAyuda(con(textos.ocultar, c.clave))} onClick={() => ajustar({ palabras: { ...palabras, ocultas: [...palabras.ocultas, c.clave] } })}>
+                        <button type="button" class="redondo" {...conAyuda(con(t.analisis.ocultar, c.clave))} onClick={() => ajustar({ palabras: { ...palabras, ocultas: [...palabras.ocultas, c.clave] } })}>
                           <Icono nombre="ocultar" />
                         </button>
                       ),
                     })}
                   </div>
                   <div>
-                    <h3>{textos.emojisTitulo}</h3>
-                    {deTerminos('emojis', datos.emojis, (c, dato) => abrir(dato, con(textos.lista.emoji, c.clave), { emoji: c.clave, ...dePalabras }))}
+                    <h3>{t.analisis.emojisTitulo}</h3>
+                    {deTerminos('emojis', datos.emojis, (c, dato) => abrir(dato, con(t.analisis.lista.emoji, c.clave), { emoji: c.clave, ...dePalabras }))}
                   </div>
                 </div>
               </>
@@ -363,9 +363,9 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                   onChange={(e) => ajustar({ palabras: { ...palabras, comunes: e.currentTarget.checked } })}
                 />
                 <span>
-                  <span id="incluir-comunes">{textos.incluirComunes}</span>
+                  <span id="incluir-comunes">{t.analisis.incluirComunes}</span>
                   <span class="tenue" id="ayuda-comunes">
-                    {textos.ayudaComunes}
+                    {t.analisis.ayudaComunes}
                   </span>
                 </span>
               </label>
@@ -374,20 +374,20 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
           {apartado('adjuntos', !datos.adjuntos, () => (
             <div class="columnas">
               <div>
-                <h3>{textos.porTipo}</h3>
+                <h3>{t.analisis.porTipo}</h3>
                 {clasificar(
                   'clases',
                   { total: datos.clases.length, primeros: datos.clases },
                   ({ clase, veces }, maximo) => (
-                    <Dato key={clase} id={`clases-${clase}`} nombre={t.clases[clase]} valor={numero(veces)} parte={veces / maximo} alPulsar={() => abrir(`clases-${clase}`, con(textos.lista.clase, t.clases[clase]), { clase })} />
+                    <Dato key={clase} id={`clases-${clase}`} nombre={t.clases[clase]} valor={numero(veces)} parte={veces / maximo} alPulsar={() => abrir(`clases-${clase}`, con(t.analisis.lista.clase, t.clases[clase]), { clase })} />
                   ),
                   (c) => c.veces,
                 )}
               </div>
               <div>
-                <h3>{textos.diasConMas}</h3>
-                <Opcion etiqueta={textos.tipo} valor={adjuntos.clase ?? ''} alElegir={(v) => ajustar({ adjuntos: { clase: (v || null) as ClaseAdjunto | null } })}>
-                  <option value="">{textos.todosLosTipos}</option>
+                <h3>{t.analisis.diasConMas}</h3>
+                <Opcion etiqueta={t.analisis.tipo} valor={adjuntos.clase ?? ''} alElegir={(v) => ajustar({ adjuntos: { clase: (v || null) as ClaseAdjunto | null } })}>
+                  <option value="">{t.analisis.todosLosTipos}</option>
                   {datos.clases.map(({ clase }) => (
                     <option key={clase} value={clase}>
                       {t.clases[clase]}
@@ -404,7 +404,7 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                       nombre={nombreDeDia(dia)}
                       valor={numero(veces)}
                       parte={veces / maximo}
-                      alPulsar={() => abrir(`diasAdjuntos-${dia}`, `${adjuntos.clase ? t.clases[adjuntos.clase] : textos.cifras.adjuntos}: ${nombreDeDia(dia)}`, { desde: dia, hasta: dia, clase: adjuntos.clase ?? 'todas' })}
+                      alPulsar={() => abrir(`diasAdjuntos-${dia}`, `${adjuntos.clase ? t.clases[adjuntos.clase] : t.analisis.cifras.adjuntos}: ${nombreDeDia(dia)}`, { desde: dia, hasta: dia, clase: adjuntos.clase ?? 'todas' })}
                     />
                   ),
                   (d) => d.veces,
@@ -414,10 +414,10 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
           ))}
           <div class="columnas">
             {apartado('reacciones', !datos.reacciones.total, () =>
-              deTerminos('reacciones', datos.reacciones, (c, dato) => abrir(dato, con(textos.lista.reaccion, textoReaccion(c.clave)), { reaccion: c.clave }), { nombre: textoReaccion }),
+              deTerminos('reacciones', datos.reacciones, (c, dato) => abrir(dato, con(t.analisis.lista.reaccion, textoReaccion(c.clave)), { reaccion: c.clave }), { nombre: textoReaccion }),
             )}
             {apartado('dominios', !datos.dominios.total, () =>
-              deTerminos('dominios', datos.dominios, (c, dato) => abrir(dato, con(textos.lista.dominio, c.clave), { dominio: c.clave })),
+              deTerminos('dominios', datos.dominios, (c, dato) => abrir(dato, con(t.analisis.lista.dominio, c.clave), { dominio: c.clave })),
             )}
             {CON_TEXTO.map((cual) =>
               apartado(cual, !datos[cual].total, () => (
@@ -433,15 +433,15 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
                 >
                   {({ mensaje, posicion }, veces) =>
                     cual === 'reaccionados' ? (
-                      <span class="hallazgo-cifra">{plural(textos.reacciones, veces)}</span>
+                      <span class="hallazgo-cifra">{plural(t.analisis.reacciones, veces)}</span>
                     ) : (
                       <button
                         type="button"
                         class="enlace hallazgo-cifra"
                         data-dato={`respondidos-${posicion}`}
-                        onClick={() => abrir(`respondidos-${posicion}`, con(textos.lista.respuestas, extractoDe(mensaje, [])), { respuestaA: posicion })}
+                        onClick={() => abrir(`respondidos-${posicion}`, con(t.analisis.lista.respuestas, extractoDe(mensaje, [])), { respuestaA: posicion })}
                       >
-                        {plural(textos.respuestas, veces)}
+                        {plural(t.analisis.respuestas, veces)}
                       </button>
                     )
                   }
@@ -452,12 +452,12 @@ function Resultado({ ficha, chat, sesion, alCambiar, alIr, ocupados, alAvisar, a
           {apartado('reenvios', !datos.origenes.total, () => (
             <div class="columnas">
               <div>
-                <h3>{textos.origenes}</h3>
-                {dePersonas('origenes', datos.origenes, (p, dato) => abrir(dato, con(textos.lista.origen, nombrePersona(p)), { origen: p.clave }))}
+                <h3>{t.analisis.origenes}</h3>
+                {dePersonas('origenes', datos.origenes, (p, dato) => abrir(dato, con(t.analisis.lista.origen, nombrePersona(p)), { origen: p.clave }))}
               </div>
               <div>
-                <h3>{textos.reenviadores}</h3>
-                {dePersonas('reenviadores', datos.reenviadores, (p, dato) => abrir(dato, con(textos.lista.reenviados, nombrePersona(p)), { reenviado: true, persona: p.clave }))}
+                <h3>{t.analisis.reenviadores}</h3>
+                {dePersonas('reenviadores', datos.reenviadores, (p, dato) => abrir(dato, con(t.analisis.lista.reenviados, nombrePersona(p)), { reenviado: true, persona: p.clave }))}
               </div>
             </div>
           ))}
@@ -479,8 +479,8 @@ function Opcion({ etiqueta, valor, alElegir, children }: { etiqueta: string; val
 }
 
 function Apartado({ seccion, vacio, controles, alDescargar, children }: { seccion: Seccion; vacio: boolean; controles?: ComponentChildren; alDescargar: () => void; children: () => ComponentChildren }) {
-  const titulo = textos.secciones[seccion];
-  const ayudas: Partial<Record<Seccion, string>> = textos.ayudas;
+  const titulo = t.analisis.secciones[seccion];
+  const ayudas: Partial<Record<Seccion, string>> = t.analisis.ayudas;
   return (
     <section class="panel apartado" aria-labelledby={`analisis-${seccion}`} data-prueba={`analisis-${seccion}`}>
       <div class="apartado-titulo">
@@ -488,15 +488,15 @@ function Apartado({ seccion, vacio, controles, alDescargar, children }: { seccio
           {titulo}
         </h2>
         {!vacio && (
-          <button type="button" class="enlace" aria-label={con(textos.descargarDe, titulo)} onClick={alDescargar}>
+          <button type="button" class="enlace" aria-label={con(t.analisis.descargarDe, titulo)} onClick={alDescargar}>
             <Icono nombre="descargar" />
-            {textos.descargar}
+            {t.analisis.descargar}
           </button>
         )}
       </div>
       {ayudas[seccion] && <p class="tenue pequeno">{ayudas[seccion]}</p>}
       {!vacio && controles && <div class="filtros">{controles}</div>}
-      {vacio ? <p class="tenue">{textos.sinDatos[seccion]}</p> : children()}
+      {vacio ? <p class="tenue">{t.analisis.sinDatos[seccion]}</p> : children()}
     </section>
   );
 }
@@ -516,7 +516,7 @@ function Filtro({ ficha, sesion: { ajustes, fechas }, alCambiar }: Pick<Propieda
   };
   return (
     <div class="panel analisis-filtro">
-      <div class="pastillas" role="group" aria-label={textos.rango} data-prueba="rango">
+      <div class="pastillas" role="group" aria-label={t.analisis.rango} data-prueba="rango">
         {(['todo', 'mes', 'anyo', 'fechas'] as const).map((r) => (
           <button
             key={r}
@@ -528,7 +528,7 @@ function Filtro({ ficha, sesion: { ajustes, fechas }, alCambiar }: Pick<Propieda
               else alCambiar({ fechas: null, ajustes: { ...ajustes, rango: r === 'todo' ? { tipo: 'todo' } : { tipo: 'dias', dias: DIAS_DE[r] } } });
             }}
           >
-            {textos.rangos[r]}
+            {t.analisis.rangos[r]}
           </button>
         ))}
       </div>
@@ -543,7 +543,7 @@ function Filtro({ ficha, sesion: { ajustes, fechas }, alCambiar }: Pick<Propieda
         </div>
       )}
       <p class="tenue pequeno" role="status">
-        {alReves ? t.documento.alReves : rango.tipo === 'dias' && extremos ? con(textos.desdeElUltimo, rangoDeDias(extremos[1] * DIA, extremos[1] * DIA)) : ''}
+        {alReves ? t.documento.alReves : rango.tipo === 'dias' && extremos ? con(t.analisis.desdeElUltimo, rangoDeDias(extremos[1] * DIA, extremos[1] * DIA)) : ''}
       </p>
     </div>
   );
@@ -551,10 +551,10 @@ function Filtro({ ficha, sesion: { ajustes, fechas }, alCambiar }: Pick<Propieda
 
 function Notas({ datos: { fuera, sinFecha, participacion }, ficha }: { datos: Analisis; ficha: FichaChat }) {
   const notas = [
-    fuera.servicio > 0 && plural(textos.sinServicio, fuera.servicio),
-    fuera.noAdmitidos > 0 && plural(textos.sinAdmitir, fuera.noAdmitidos),
-    sinFecha > 0 && plural(textos.sinFecha, sinFecha),
-    participacion.total > 1 && ficha.participantes.every((p) => p.id === null) && textos.porNombre,
+    fuera.servicio > 0 && plural(t.analisis.sinServicio, fuera.servicio),
+    fuera.noAdmitidos > 0 && plural(t.analisis.sinAdmitir, fuera.noAdmitidos),
+    sinFecha > 0 && plural(t.analisis.sinFecha, sinFecha),
+    participacion.total > 1 && ficha.participantes.every((p) => p.id === null) && t.analisis.porNombre,
   ].filter(Boolean);
   return notas.length ? (
     <p class="tenue" data-prueba="notas">
@@ -579,14 +579,14 @@ function Clasificacion<T>({
   children: (x: T) => ComponentChildren;
 }) {
   const quedan = mostrados < primeros.length;
-  if (!total) return <p class="tenue">{textos.ninguno}</p>;
+  if (!total) return <p class="tenue">{t.analisis.ninguno}</p>;
   return (
     <>
       <ul class={clase} data-prueba={prueba}>
         {primeros.slice(0, mostrados).map(children)}
       </ul>
       <Ampliar mostrados={mostrados} quedan={quedan} alAmpliar={alAmpliar} />
-      {!quedan && total > primeros.length && <p class="tenue pequeno">{con(textos.hayMas, numero(total))}</p>}
+      {!quedan && total > primeros.length && <p class="tenue pequeno">{con(t.analisis.hayMas, numero(total))}</p>}
     </>
   );
 }
@@ -596,7 +596,7 @@ function Ampliar({ mostrados, quedan, alAmpliar }: { mostrados: number; quedan: 
   return (
     <div class="ampliar">
       {/* Sin clave: al acabarse «Ver más», el mismo botón pasa a ser «Ver menos» y no se pierde el foco. */}
-      {[quedan && ([textos.verMas, mostrados + POR_AMPLIACION] as const), mostrados > POCOS && ([textos.verMenos, POCOS] as const)]
+      {[quedan && ([t.analisis.verMas, mostrados + POR_AMPLIACION] as const), mostrados > POCOS && ([t.analisis.verMenos, POCOS] as const)]
         .filter((x) => x !== false)
         .map(([texto, n]) => (
           <button type="button" class="enlace" onClick={() => alAmpliar(n)}>
@@ -621,7 +621,7 @@ function Comparar({
   alAmpliar: (n: number) => void;
 }) {
   const { a, b, incompletos, personas, opciones } = datos.comparacion!;
-  if (opciones.length < 2) return <p class="tenue">{textos.unSoloPeriodo}</p>;
+  if (opciones.length < 2) return <p class="tenue">{t.analisis.unSoloPeriodo}</p>;
   const periodos = { a, b };
   const cifra = (cual: 'a' | 'b', n: number, persona?: { clave: string; nombre: string }) => {
     const g = periodos[cual];
@@ -634,7 +634,7 @@ function Comparar({
             type="button"
             class="enlace"
             data-dato={dato}
-            aria-label={`${persona?.nombre ?? textos.total}, ${nombre}: ${plural(t.mensajes, n)}`}
+            aria-label={`${persona?.nombre ?? t.analisis.total}, ${nombre}: ${plural(t.mensajes, n)}`}
             onClick={() => abrir(dato, nombre, { desde: g.inicio, hasta: g.fin - 1, ...(persona ? { persona: persona.clave } : {}) }, { tipo: 'todo' })}
           >
             {numero(n)}
@@ -649,7 +649,7 @@ function Comparar({
     const tanto = cambio(antes, despues);
     return (
       <td>
-        {conSigno.format(despues - antes)} <span class="tenue">({tanto === null ? textos.sinReferencia : `${conSigno.format(tanto)} %`})</span>
+        {conSigno().format(despues - antes)} <span class="tenue">({tanto === null ? t.analisis.sinReferencia : cambioEnTanto().format(tanto / 100)})</span>
       </td>
     );
   };
@@ -660,7 +660,7 @@ function Comparar({
           incompletos[cual] && (
             <p key={cual} class="hay-avisos informacion" data-prueba="incompleto">
               <Icono nombre="informacion" />
-              {con(textos.incompleto, nombreDePeriodo(periodos[cual], unidad))}
+              {con(t.analisis.incompleto, nombreDePeriodo(periodos[cual], unidad))}
             </p>
           ),
       )}
@@ -668,15 +668,15 @@ function Comparar({
         <table class="comparacion" data-prueba="comparacion">
           <thead>
             <tr>
-              <th scope="col">{textos.persona}</th>
+              <th scope="col">{t.analisis.persona}</th>
               <th scope="col">{nombreDePeriodo(a, unidad)}</th>
               <th scope="col">{nombreDePeriodo(b, unidad)}</th>
-              <th scope="col">{textos.cambio}</th>
+              <th scope="col">{t.analisis.cambio}</th>
             </tr>
           </thead>
           <tbody>
             <tr class="total">
-              <th scope="row">{textos.total}</th>
+              <th scope="row">{t.analisis.total}</th>
               {cifra('a', a.mensajes)}
               {cifra('b', b.mensajes)}
               {diferencia(a.mensajes, b.mensajes)}
@@ -787,7 +787,7 @@ function ListaMensajes({ ficha: { clave }, lista, alCambiar, alIr, alFallar }: P
     <div class="analisis" data-prueba="lista-mensajes">
       <button type="button" class="enlace" onClick={() => alCambiar({ lista: null })}>
         <Icono nombre="volver" />
-        {textos.volver}
+        {t.analisis.volver}
       </button>
       <div class="panel apartado">
         <h2 ref={encabezado} tabIndex={-1}>

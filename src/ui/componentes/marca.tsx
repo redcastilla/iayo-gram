@@ -1,7 +1,8 @@
 import logotipo from '../../../marca/iayo-logotipo.png?inline';
+import { CODIGOS, IDIOMAS, type Idioma } from '../../i18n/idiomas.ts';
 import { t } from '../../i18n/indice.ts';
 import { Icono, conAyuda } from '../iconos.tsx';
-import type { Preferencias } from '../preferencias.ts';
+import { idiomaDe, type Preferencias } from '../preferencias.ts';
 
 /** «IAyo» en texto corrido: siempre con sus dos colores. */
 export function IAyo() {
@@ -36,6 +37,17 @@ export function Cabecera({
       </button>
       <p class="subtitulo">{t.subtitulo}</p>
       <div class="ajustes">
+        <label class="idioma" title={t.ajustes.idioma}>
+          <Icono nombre="idioma" />
+          <span class="solo-lectores">{t.ajustes.idioma}</span>
+          <select data-prueba="idioma" value={idiomaDe(preferencias)} onChange={(e) => alPreferir({ idioma: e.currentTarget.value as Idioma })}>
+            {CODIGOS.map((c) => (
+              <option key={c} value={c} lang={c}>
+                {IDIOMAS[c].nombre}
+              </option>
+            ))}
+          </select>
+        </label>
         <button
           type="button"
           class="redondo"

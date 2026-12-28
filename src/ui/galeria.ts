@@ -1,4 +1,4 @@
-import { IDIOMA } from '../i18n/indice.ts';
+import { porIdioma } from '../i18n/indice.ts';
 import type { ClaseAdjunto, Elemento, Galeria } from '../modelo/tipos.ts';
 import { ANALISIS_INICIAL, type SesionAnalisis } from './analisis.ts';
 import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
@@ -128,7 +128,7 @@ export function tarjetasDe({ elementos }: Galeria, repetidos: string[][] | null)
   return salida;
 }
 
-const alfabetico = new Intl.Collator(IDIOMA, { numeric: true, sensitivity: 'base' });
+const alfabetico = porIdioma((idioma) => new Intl.Collator(idioma, { numeric: true, sensitivity: 'base' }));
 
 /** Busca en nombres y extensiones, sin acentos ni mayúsculas; deben aparecer todas las palabras. */
 export function buscar<T>(lista: T[], busqueda: string, texto: (e: T) => string): T[] {
@@ -141,7 +141,7 @@ export function buscar<T>(lista: T[], busqueda: string, texto: (e: T) => string)
 }
 
 export function ordenar(lista: Tarjeta[], orden: OrdenGaleria): Tarjeta[] {
-  if (orden === 'nombre') return lista.toSorted((a, b) => alfabetico.compare(a.nombre, b.nombre));
+  if (orden === 'nombre') return lista.toSorted((a, b) => alfabetico().compare(a.nombre, b.nombre));
   if (orden === 'tamano') return lista.toSorted((a, b) => b.tamano - a.tamano);
   return lista;
 }

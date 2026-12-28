@@ -1,35 +1,41 @@
+import { CODIGOS, cambiarA, delNavegador, type Idioma } from '../i18n/idiomas.ts';
 import { guardarAjustes, leerAjustes } from './recuerdo.ts';
 
 export const TEMAS = ['claro', 'oscuro'] as const;
 export type Tema = (typeof TEMAS)[number];
 
-/** Lo elegido a mano; `null` si no se ha elegido nada. */
+/** Lo elegido a mano; `null` en lo que no se haya elegido. */
 export interface Preferencias {
+  idioma: Idioma | null;
   tema: Tema | null;
 }
 
-export const SIN_ELEGIR: Preferencias = { tema: null };
-
 const conocido = <T extends string>(lista: readonly T[], valor: unknown): T | null => lista.find((x) => x === valor) ?? null;
 
-/** De la dirección (`#oscuro`). Lo que no se conoce se ignora: cualquiera puede escribirla. */
+/** De la dirección (`#en-oscuro`). Lo que no se conoce se ignora: cualquiera puede escribirla. */
 export function deDireccion(ancla: string): Preferencias {
   const partes = ancla.replace(/^#/, '').toLowerCase().split('-');
-  return { tema: partes.map((p) => conocido(TEMAS, p)).find((x) => x !== null) ?? null };
+  const primero = <T extends string>(lista: readonly T[]) => partes.map((p) => conocido(lista, p)).find((x) => x !== null) ?? null;
+  return { idioma: primero(CODIGOS), tema: primero(TEMAS) };
 }
 
-export const aDireccion = ({ tema }: Preferencias): string => [tema].filter(Boolean).join('-');
-
-const unir = (una: Preferencias, otra: Preferencias): Preferencias => ({ tema: una.tema ?? otra.tema });
+export const aDireccion = ({ idioma, tema }: Preferencias): string => [idioma, tema].filter(Boolean).join('-');
 
 /** Manda la dirección, que se ha podido guardar en los favoritos; después, lo recordado con la casilla. */
 export async function leerPreferencias(): Promise<Preferencias> {
   const guardadas = await leerAjustes().catch(() => null);
-  return unir(deDireccion(location.hash), { tema: conocido(TEMAS, guardadas?.['tema']) });
+  const { idioma, tema } = deDireccion(location.hash);
+  return { idioma: idioma ?? conocido(CODIGOS, guardadas?.['idioma']), tema: tema ?? conocido(TEMAS, guardadas?.['tema']) };
 }
 
-export function aplicar({ tema }: Preferencias): void {
-  document.documentElement.dataset['tema'] = tema ?? 'claro';
+/** El idioma que se ve: el elegido o, si no, el del navegador. */
+export const idiomaDe = ({ idioma }: Preferencias): Idioma => idioma ?? delNavegador(navigator.languages);
+
+export function aplicar(p: Preferencias): void {
+  const idioma = idiomaDe(p);
+  cambiarA(idioma);
+  document.documentElement.lang = idioma;
+  document.documentElement.dataset['tema'] = p.tema ?? 'claro';
 }
 
 /**

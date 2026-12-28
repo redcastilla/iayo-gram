@@ -1,5 +1,5 @@
 import { AJUSTES_INICIALES, type Ajustes, type Condiciones, type Grupo, type Unidad } from '../analisis/tipos.ts';
-import { diaLargo, IDIOMA, rangoDeDias } from '../i18n/indice.ts';
+import { diaLargo, porIdioma, rangoDeDias } from '../i18n/indice.ts';
 import { DIA } from './fechas.ts';
 
 /** Clasificaciones que se pueden ampliar. */
@@ -35,9 +35,9 @@ export const ANALISIS_INICIAL: SesionAnalisis = {
   regreso: null,
 };
 
-const mesLargo = new Intl.DateTimeFormat(IDIOMA, { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const mesCorto = new Intl.DateTimeFormat(IDIOMA, { month: 'short', year: '2-digit', timeZone: 'UTC' });
-const diaCorto = new Intl.DateTimeFormat(IDIOMA, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const mesLargo = porIdioma((idioma) => new Intl.DateTimeFormat(idioma, { month: 'long', year: 'numeric', timeZone: 'UTC' }));
+const mesCorto = porIdioma((idioma) => new Intl.DateTimeFormat(idioma, { month: 'short', year: '2-digit', timeZone: 'UTC' }));
+const diaCorto = porIdioma((idioma) => new Intl.DateTimeFormat(idioma, { day: 'numeric', month: 'short', timeZone: 'UTC' }));
 const conMayuscula = (texto: string): string => texto.charAt(0).toUpperCase() + texto.slice(1);
 const enMs = (dia: number) => dia * DIA * 1000;
 
@@ -46,12 +46,12 @@ export const nombreDeDia = (dia: number): string => conMayuscula(diaLargo(dia * 
 export function nombreDePeriodo({ inicio, fin }: Pick<Grupo, 'inicio' | 'fin'>, unidad: Unidad): string {
   if (unidad === 'dia') return nombreDeDia(inicio);
   if (unidad === 'semana') return rangoDeDias(inicio * DIA, (fin - 1) * DIA);
-  return unidad === 'mes' ? conMayuscula(mesLargo.format(enMs(inicio))) : String(new Date(enMs(inicio)).getUTCFullYear());
+  return unidad === 'mes' ? conMayuscula(mesLargo().format(enMs(inicio))) : String(new Date(enMs(inicio)).getUTCFullYear());
 }
 
 /** Para el eje, donde apenas hay sitio. */
 export const nombreCorto = (inicio: number, unidad: Unidad): string =>
-  unidad === 'anyo' ? String(new Date(enMs(inicio)).getUTCFullYear()) : (unidad === 'mes' ? mesCorto : diaCorto).format(enMs(inicio));
+  unidad === 'anyo' ? String(new Date(enMs(inicio)).getUTCFullYear()) : (unidad === 'mes' ? mesCorto() : diaCorto()).format(enMs(inicio));
 
 /** De 0, sin mensajes, a 5. Con raíz, unas pocas horas muy activas no dejan en blanco el resto. */
 export const nivelDe = (mensajes: number, maximo: number): number => (mensajes ? Math.max(1, Math.ceil(Math.sqrt(mensajes / maximo) * 5)) : 0);

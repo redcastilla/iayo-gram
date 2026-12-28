@@ -10,7 +10,7 @@ import type { Fase } from '../worker/servicio.ts';
 
 type Plural = { one: string; other: string };
 
-/** Textos en español. En la fase 8 el resto de idiomas tendrá que cumplir este mismo tipo. */
+/** Los textos en español, de los que parten los demás idiomas. */
 export const es = {
   subtitulo: 'Gestor de conversaciones exportadas de Telegram',
   inicio: {
@@ -83,7 +83,7 @@ export const es = {
     quitada: '«{detalle}» ya no está en la lista. Tu exportación no se ha tocado.',
     sinAdjuntos: '«{detalle}» no tiene adjuntos que exportar.',
     recordar: 'Recordar mis importaciones en este navegador',
-    queSeGuarda: 'Guarda el nombre de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje, cuál abriste la última, el acceso a su carpeta o ZIP y el identificador numérico de los mensajes que marques, con la posición de su chat, nunca su texto, su autor ni sus adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres, las fechas y esos identificadores. También guarda el tema que elijas.',
+    queSeGuarda: 'Guarda el nombre de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje, cuál abriste la última, el acceso a su carpeta o ZIP y el identificador numérico de los mensajes que marques, con la posición de su chat, nunca su texto, su autor ni sus adjuntos; otro HTML abierto desde el disco en este mismo navegador podría ver los nombres, las fechas y esos identificadores. También guarda el idioma y el tema que elijas.',
     noDisponible: 'Este navegador no permite recordar las importaciones. La lista se vacía al cerrar o recargar la página.',
     activada: 'A partir de ahora, este navegador recuerda tus importaciones.',
     activadaEnParte: 'A partir de ahora, este navegador recuerda las importaciones que abras. Las marcadas en la lista hay que volver a elegirlas.',
@@ -110,7 +110,7 @@ export const es = {
   cerrarAviso: 'Cerrar',
   abrirOtra: 'Abrir otra exportación',
   saltar: 'Ir al contenido',
-  ajustes: { claro: 'Usar el tema claro', oscuro: 'Usar el tema oscuro' },
+  ajustes: { idioma: 'Idioma', claro: 'Usar el tema claro', oscuro: 'Usar el tema oscuro' },
   irAlInicio: 'IAyo Gram: ir a la página de inicio',
   volver: 'Todos los chats',
   chats: { one: '{n} chat', other: '{n} chats' } as Plural,
@@ -788,5 +788,12 @@ export const es = {
   pie: {
     proyecto: 'Un proyecto de',
     afiliacion: 'No está afiliado a Telegram.',
+    licencias: 'Licencias',
+  },
+  licencias: {
+    texto: 'IAyo Gram es software libre con licencia MIT. El nombre y el logotipo de IAyo no se ceden con ella. Incluye software de terceros con estas licencias, que se muestran en su idioma original.',
   },
 };
+
+/** Los demás idiomas deben traer los mismos textos. */
+export type Textos = typeof es;

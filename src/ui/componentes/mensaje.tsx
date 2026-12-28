@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { diaHora, duracion, hora, numero, plural, t, tamano } from '../../i18n/indice.ts';
+import { diaHora, duracion, enFrase, hora, numero, plural, t, tamano } from '../../i18n/indice.ts';
 import { destinoOculto, enlaceDe, enlaceSeguro } from '../../modelo/enlaces.ts';
 import { localDe } from '../../modelo/mensajes.ts';
 import { tramosDe } from '../../modelo/texto.ts';
@@ -131,7 +131,7 @@ function Archivo({ a, m, posicion, palabras, alVer, alDescargar, oculto, alResta
         <IconoDe clase={clase} />
         <span>
           <Resaltado texto={etiqueta} palabras={palabras} />
-          <span class="tenue">{t.chat.noDisponible.replace('{detalle}', t.faltan.motivos[estado].toLowerCase())}</span>
+          <span class="tenue">{t.chat.noDisponible.replace('{detalle}', enFrase(t.faltan.motivos[estado]))}</span>
         </span>
       </p>
     );

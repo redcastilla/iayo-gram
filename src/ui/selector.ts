@@ -1,4 +1,4 @@
-import { IDIOMA, t } from '../i18n/indice.ts';
+import { porIdioma, t } from '../i18n/indice.ts';
 import type { ResumenChat, TipoChat } from '../modelo/tipos.ts';
 import { palabrasDe, simplificar } from '../modelo/texto.ts';
 
@@ -37,7 +37,7 @@ export function nombreDeChat(chat: ResumenChat): string {
   return grupo === 'grupos' ? t.sinNombre.grupo : grupo === 'canales' ? t.sinNombre.canal : t.sinNombre.cuenta;
 }
 
-const alfabetico = new Intl.Collator(IDIOMA, { numeric: true, sensitivity: 'base' });
+const alfabetico = porIdioma((idioma) => new Intl.Collator(idioma, { numeric: true, sensitivity: 'base' }));
 
 /** Busca sin distinguir acentos ni mayúsculas; con varias palabras, deben aparecer todas. */
 export function filtrarChats(chats: ResumenChat[], { busqueda, grupo, orden }: Filtro): ResumenChat[] {
@@ -47,7 +47,7 @@ export function filtrarChats(chats: ResumenChat[], { busqueda, grupo, orden }: F
     const nombre = simplificar(nombreDeChat(chat));
     return palabras.every((p) => nombre.includes(p));
   });
-  if (orden === 'nombre') salida.sort((a, b) => alfabetico.compare(nombreDeChat(a), nombreDeChat(b)));
+  if (orden === 'nombre') salida.sort((a, b) => alfabetico().compare(nombreDeChat(a), nombreDeChat(b)));
   if (orden === 'mensajes') salida.sort((a, b) => (b.mensajes ?? -1) - (a.mensajes ?? -1));
   return salida;
 }

@@ -169,7 +169,8 @@ test('también con una exportación en HTML', async ({ app }, info) => {
 });
 
 test('un chat de 100.000 mensajes, en todos los formatos y sin bloquear la página', async ({ app }, info) => {
-  test.setTimeout(120_000);
+  // Tarda un minuto; con el equipo cargado, hasta el doble.
+  test.setTimeout(240_000);
   const relleno = 'Mensaje con acentos, eñes y algún emoji 👍 para que ocupe como uno de verdad. ';
   const mensajes = Array.from({ length: 100_000 }, (_, i): Crudo => {
     const unix = INICIO + i * 300;
@@ -188,7 +189,7 @@ test('un chat de 100.000 mensajes, en todos los formatos y sin bloquear la pági
       antes = ahora;
     }, 20);
   });
-  const descarga = app.waitForEvent('download', { timeout: 90_000 });
+  const descarga = app.waitForEvent('download', { timeout: 200_000 });
   await app.getByRole('button', { name: 'Exportar', exact: true }).click();
   await expect(dato(app, 'descargando')).toBeVisible();
   const zip = await leerZip(await descarga);

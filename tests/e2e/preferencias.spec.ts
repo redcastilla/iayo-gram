@@ -1,4 +1,8 @@
+import { TextWriter, Uint8ArrayReader, ZipReader, type FileEntry } from '@zip.js/zip.js/lib/zip-core.js';
 import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { ADJUNTOS_CONVERSACION, CONVERSACION } from '../sinteticos/conversacion.ts';
+import { aJson } from '../sinteticos/generador.ts';
 import { APP, CHAT, crearCarpeta } from './apoyo.ts';
 import { dato, test } from './base.ts';
 
@@ -101,3 +105,94 @@ test('con el alto contraste del sistema se distinguen lo elegido y los gráficos
   expect(await fondo('.barras button > span')).not.toBe(await fondo('.panel.apartado'));
   expect(await fondo('.leyenda [data-nivel="5"]')).not.toBe(await fondo('.leyenda [data-nivel="0"]'));
 });
+
+const CODIGOS = ['es', 'en', 'ca', 'fr', 'de', 'it', 'pt'];
+const elegir = (app: Page, idioma: string) => dato(app, 'idioma').selectOption(idioma);
+
+for (const [locale, idioma] of [['de-AT', 'de'], ['pt-BR', 'pt'], ['ja-JP', 'en']] as const) {
+  test.describe(`navegador en ${locale}`, () => {
+    test.use({ locale });
+    test(`empieza en ${idioma} y manda lo elegido a mano`, async ({ app }) => {
+      await expect(dato(app, 'idioma')).toHaveValue(idioma);
+      await expect(app.locator('html')).toHaveAttribute('lang', idioma);
+      expect(await ancla(app)).toBe('');
+      await elegir(app, 'ca');
+      await expect(app.getByRole('heading', { level: 1 })).toHaveText('Les teves converses, a mà i en ordre');
+      await expect.poll(() => ancla(app)).toBe('#ca');
+      await app.reload();
+      await expect(dato(app, 'idioma')).toHaveValue('ca');
+      expect(await guardados(app)).toBeNull();
+      await casilla(app).click();
+      await expect(casilla(app)).toBeChecked();
+      await expect.poll(() => guardados(app)).toMatchObject([{ idioma: 'ca', tema: null }]);
+      await app.goto(APP);
+      await expect(dato(app, 'idioma')).toHaveValue('ca');
+    });
+  });
+}
+
+test('cambiar de idioma conserva el chat, la selección y la papelera, y lo exportado sale en el nuevo', async ({ app }, info) => {
+  await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), { 'result.json': aJson(CONVERSACION), ...ADJUNTOS_CONVERSACION }));
+  await app.locator('.tarjeta .a-papelera').first().click();
+  await app.locator('.tarjeta > input').first().check();
+  await elegir(app, 'de');
+  const pestana = (nombre: string) => dato(app, 'categorias').getByRole('button', { name: nombre });
+  await expect(pestana('Papierkorb 1')).toBeVisible();
+  await expect(app.locator('.tarjeta > input').first()).toBeChecked();
+  await pestana('Chat lesen').click();
+  await expect(dato(app, 'conversacion')).toContainText('Laia Ejemplo hat die Gruppe „Vecinos sintéticos“ erstellt');
+  await expect(dato(app, 'conversacion').locator('.dia').first()).toHaveText('Dienstag, 1. September 2026');
+  // Los mensajes ya pintados también cambian.
+  await elegir(app, 'fr');
+  await expect(dato(app, 'conversacion').locator('.dia').first()).toHaveText('mardi 1 septembre 2026');
+
+  const bajar = async (abrir: string) => {
+    await dato(app, abrir).click();
+    const descarga = app.waitForEvent('download');
+    await app.locator('dialog [type="submit"]').click();
+    return readFileSync(await (await descarga).path());
+  };
+  const documento = (await bajar('exportar')).toString();
+  expect(documento).toContain('<html lang="fr-FR">');
+  expect(documento).toContain('mardi 1 septembre 2026');
+  expect(documento).not.toContain('Exportado');
+
+  const entradas = (await new ZipReader(new Uint8ArrayReader(await bajar('informe'))).getEntries()) as FileEntry[];
+  const manifest = JSON.parse(await entradas.find((e) => e.filename.endsWith('manifest.json'))!.getData(new TextWriter()));
+  expect(Object.keys(manifest)).toEqual(expect.arrayContaining(['chat', 'mensajes', 'archivos']));
+});
+
+/** Lo que se sale de la ventana y los botones con el texto cortado. */
+const desbordes = (app: Page) =>
+  app.evaluate(() => {
+    const mal = document.documentElement.scrollWidth > innerWidth ? ['la página se desplaza a los lados'] : [];
+    for (const e of document.querySelectorAll<HTMLElement>('main button, main .boton, dialog button, .cabecera *')) {
+      if (e.closest('.solo-lectores, .deslizable, .categorias-tira, select') || e.matches('.saltar, select') || !e.offsetParent) continue;
+      const { left, right } = e.getBoundingClientRect();
+      if (left < -1 || right > innerWidth + 1) mal.push(`fuera: ${e.textContent}`);
+      if (e.scrollWidth > e.clientWidth + 1 && e.matches('.boton')) mal.push(`cortado: ${e.textContent}`);
+    }
+    return mal;
+  });
+
+for (const idioma of CODIGOS) {
+  test(`en ${idioma} cabe todo en un móvil estrecho`, async ({ app }, info) => {
+    await app.setViewportSize({ width: 320, height: 640 });
+    await elegir(app, idioma);
+    expect.soft(await desbordes(app), 'inicio').toEqual([]);
+    await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), { 'result.json': aJson(CONVERSACION), ...ADJUNTOS_CONVERSACION }));
+    const pestanas = dato(app, 'categorias').locator('.categorias-tira button');
+    await expect(pestanas.first()).toBeVisible();
+    for (let i = 0; i < (await pestanas.count()); i++) {
+      await pestanas.nth(i).click();
+      await expect(pestanas.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      if (i === 2) await expect(dato(app, 'cifras')).toBeVisible();
+      expect.soft(await desbordes(app), (await pestanas.nth(i).textContent())!).toEqual([]);
+    }
+    for (const dialogo of ['exportar', 'informe']) {
+      await dato(app, dialogo).click();
+      expect.soft(await desbordes(app), `diálogo de ${dialogo}`).toEqual([]);
+      await app.keyboard.press('Escape');
+    }
+  });
+}

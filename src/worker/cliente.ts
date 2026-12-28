@@ -1,4 +1,5 @@
 import { crearInterprete } from '../formatos/html/interprete.ts';
+import { IDIOMA, t } from '../i18n/indice.ts';
 import { ErrorApp, codigoDe, type CodigoError } from '../modelo/errores.ts';
 import type { Interpretado, Operacion, Operaciones, Respuesta } from './protocolo.ts';
 import type { Progreso } from './servicio.ts';
@@ -29,6 +30,7 @@ export function crearCliente(): Cliente {
   const motor = new Motor();
   const pendientes = new Map<number, Pendiente>();
   let siguiente = 1;
+  let idioma: string | undefined;
 
   const rechazarTodo = (codigo: CodigoError) => {
     for (const p of pendientes.values()) p.rechazar(new ErrorApp(codigo));
@@ -68,6 +70,7 @@ export function crearCliente(): Cliente {
           alProgresar: opciones.alProgresar,
         });
         opciones.senal?.addEventListener('abort', () => motor.postMessage({ cancelar: id }), { once: true });
+        if (idioma !== IDIOMA) motor.postMessage({ idioma: (idioma = IDIOMA), textos: t });
         motor.postMessage({ id, operacion, datos }, opciones.transferir ?? []);
       });
     },

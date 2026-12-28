@@ -5,8 +5,6 @@ import { Icono } from '../iconos.tsx';
 import { nombreDeChat } from '../selector.ts';
 import { Dialogo } from './dialogo.tsx';
 
-const textos = t.informe.dialogo;
-
 /** Explica qué lleva el informe y deja decidir si sale lo escrito. */
 export function CrearInforme({ chat, alCrear, alCerrar }: { chat: ResumenChat; alCrear: (conTexto: boolean) => void; alCerrar: () => void }) {
   const [conTexto, setConTexto] = useState(true);
@@ -18,26 +16,26 @@ export function CrearInforme({ chat, alCrear, alCerrar }: { chat: ResumenChat; a
           alCrear(conTexto);
         }}
       >
-        <h2>{textos.titulo.replace('{detalle}', () => nombreDeChat(chat))}</h2>
-        <p>{textos.contenido}</p>
-        <p class="tenue">{textos.alcance}</p>
+        <h2>{t.informe.dialogo.titulo.replace('{detalle}', () => nombreDeChat(chat))}</h2>
+        <p>{t.informe.dialogo.contenido}</p>
+        <p class="tenue">{t.informe.dialogo.alcance}</p>
         <label class="opcion">
           <input type="checkbox" checked={conTexto} aria-labelledby="con-texto" aria-describedby="ayuda-con-texto" onChange={(e) => setConTexto(e.currentTarget.checked)} />
           <span>
-            <strong id="con-texto">{textos.conTexto}</strong>
+            <strong id="con-texto">{t.informe.dialogo.conTexto}</strong>
             <span class="tenue" id="ayuda-con-texto">
-              {textos.ayudaTexto}
+              {t.informe.dialogo.ayudaTexto}
             </span>
           </span>
         </label>
-        <p class="cuidado">{textos.limites}</p>
+        <p class="cuidado">{t.informe.dialogo.limites}</p>
         <div class="acciones">
           <button type="button" class="boton" onClick={alCerrar}>
             {t.cancelar}
           </button>
           <button type="submit" class="boton principal">
             <Icono nombre="descargar" />
-            {textos.crear}
+            {t.informe.dialogo.crear}
           </button>
         </div>
       </form>
@@ -52,19 +50,19 @@ export function InformeListo({ huella, alCerrar }: { huella: string; alCerrar: (
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(huella);
-      setCopia(textos.copiada);
+      setCopia(t.informe.dialogo.copiada);
     } catch {
       // Sin acceso al portapapeles, queda seleccionada para copiarla a mano.
       getSelection()?.selectAllChildren(codigo.current!);
-      setCopia(textos.aMano);
+      setCopia(t.informe.dialogo.aMano);
     }
   };
   return (
-    <Dialogo etiqueta={textos.guardado} clase="dialogo panel exportar" prueba="informe-listo" alCerrar={alCerrar}>
-      <h2>{textos.guardado}</h2>
-      <p>{textos.anotar}</p>
+    <Dialogo etiqueta={t.informe.dialogo.guardado} clase="dialogo panel exportar" prueba="informe-listo" alCerrar={alCerrar}>
+      <h2>{t.informe.dialogo.guardado}</h2>
+      <p>{t.informe.dialogo.anotar}</p>
       <p class="huella">
-        <span class="tenue">{textos.huella}</span>
+        <span class="tenue">{t.informe.dialogo.huella}</span>
         <code ref={codigo} data-prueba="huella">
           {huella}
         </code>
@@ -74,10 +72,10 @@ export function InformeListo({ huella, alCerrar }: { huella: string; alCerrar: (
       </p>
       <div class="acciones">
         <button type="button" class="boton" onClick={() => void copiar()}>
-          {textos.copiar}
+          {t.informe.dialogo.copiar}
         </button>
         <button type="button" class="boton principal" onClick={alCerrar}>
-          {textos.cerrar}
+          {t.informe.dialogo.cerrar}
         </button>
       </div>
     </Dialogo>

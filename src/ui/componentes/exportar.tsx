@@ -12,7 +12,6 @@ import { Dialogo } from './dialogo.tsx';
 
 export type Eleccion = Pick<PedidoExportacion, 'formatos' | 'fotos'>;
 const INICIAL: Eleccion = { formatos: ['html'], fotos: true };
-const textos = t.documento;
 
 /** Formatos y fotos, lo común a exportar un chat o una importación entera. */
 function Opciones({ eleccion: { formatos, fotos }, alCambiar }: { eleccion: Eleccion; alCambiar: (e: Eleccion) => void }) {
@@ -20,7 +19,7 @@ function Opciones({ eleccion: { formatos, fotos }, alCambiar }: { eleccion: Elec
   return (
     <>
       <fieldset>
-        <legend>{textos.formato}</legend>
+        <legend>{t.documento.formato}</legend>
         <div class="opciones-formato">
           {FORMATOS.map((f) => (
             <label key={f} class="opcion">
@@ -35,9 +34,9 @@ function Opciones({ eleccion: { formatos, fotos }, alCambiar }: { eleccion: Elec
                 }}
               />
               <span>
-                <strong id={`nombre-${f}`}>{textos.formatos[f]}</strong>
+                <strong id={`nombre-${f}`}>{t.documento.formatos[f]}</strong>
                 <span class="tenue" id={`formato-${f}`}>
-                  {textos.ayudaFormatos[f]}
+                  {t.documento.ayudaFormatos[f]}
                 </span>
               </span>
             </label>
@@ -46,9 +45,9 @@ function Opciones({ eleccion: { formatos, fotos }, alCambiar }: { eleccion: Elec
       </fieldset>
       <label class="opcion">
         <input type="checkbox" data-prueba="con-fotos" disabled={!conFotos} checked={fotos && conFotos} onChange={(e) => alCambiar({ formatos, fotos: e.currentTarget.checked })} />
-        <span>{textos.fotos}</span>
+        <span>{t.documento.fotos}</span>
       </label>
-      {conFotos && <p class="tenue pequeno">{textos.partes}</p>}
+      {conFotos && <p class="tenue pequeno">{t.documento.partes}</p>}
     </>
   );
 }
@@ -61,7 +60,7 @@ function Botones({ listo, alCerrar }: { listo: boolean; alCerrar: () => void }) 
       </button>
       <button type="submit" class="boton principal" disabled={!listo}>
         <Icono nombre="descargar" />
-        {textos.exportar}
+        {t.documento.exportar}
       </button>
     </div>
   );
@@ -124,30 +123,30 @@ export function ExportarChat({
   const elegido = alcances[tipo];
   const cantidad = cantidades[tipo] ?? null;
   const ayuda: Partial<Record<Alcance['tipo'], string | false>> = {
-    resultados: !conBusqueda && textos.sinBusqueda,
-    marcadores: !marcadores.size && textos.sinMarcadores,
-    fechas: !extremos && textos.sinFechas,
+    resultados: !conBusqueda && t.documento.sinBusqueda,
+    marcadores: !marcadores.size && t.documento.sinMarcadores,
+    fechas: !extremos && t.documento.sinFechas,
   };
 
   return (
-    <Dialogo etiqueta={textos.boton} clase="dialogo panel exportar" prueba="exportar-chat" alCerrar={alCerrar}>
+    <Dialogo etiqueta={t.documento.boton} clase="dialogo panel exportar" prueba="exportar-chat" alCerrar={alCerrar}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (elegido && cantidad && eleccion.formatos.length) alExportar(eleccion, elegido, cantidad);
         }}
       >
-        <h2>{textos.titulo.replace('{detalle}', () => nombreDeChat(chat))}</h2>
+        <h2>{t.documento.titulo.replace('{detalle}', () => nombreDeChat(chat))}</h2>
         <fieldset>
-          <legend>{textos.que}</legend>
+          <legend>{t.documento.que}</legend>
           {(Object.keys(alcances) as Alcance['tipo'][]).map((x) => (
             <div key={x}>
               <label class="opcion">
                 <input type="radio" name="alcance" value={x} disabled={!!ayuda[x]} checked={tipo === x} aria-labelledby={`nombre-${x}`} aria-describedby={`alcance-${x}`} onChange={() => setTipo(x)} />
                 <span>
-                  <span id={`nombre-${x}`}>{textos.alcances[x]}</span>
+                  <span id={`nombre-${x}`}>{t.documento.alcances[x]}</span>
                   <span class="tenue" id={`alcance-${x}`} data-prueba={`cantidad-${x}`}>
-                    {ayuda[x] || (x === 'fechas' && alReves ? textos.alReves : cantidades[x] == null ? textos.contando : plural(t.mensajes, cantidades[x]))}
+                    {ayuda[x] || (x === 'fechas' && alReves ? t.documento.alReves : cantidades[x] == null ? t.documento.contando : plural(t.mensajes, cantidades[x]))}
                   </span>
                 </span>
               </label>
@@ -155,7 +154,7 @@ export function ExportarChat({
                 <div class="intervalo">
                   {(['desde', 'hasta'] as const).map((cual) => (
                     <label key={cual} class="campo">
-                      <span>{textos[cual]}</span>
+                      <span>{t.documento[cual]}</span>
                       <input
                         type="date"
                         required
@@ -174,7 +173,7 @@ export function ExportarChat({
         </fieldset>
         <Opciones eleccion={eleccion} alCambiar={setEleccion} />
         <p class="solo-lectores" role="status">
-          {cantidad === null ? '' : `${textos.alcances[tipo]}: ${numero(cantidad)}`}
+          {cantidad === null ? '' : `${t.documento.alcances[tipo]}: ${numero(cantidad)}`}
         </p>
         <Botones listo={!!elegido && !!cantidad && eleccion.formatos.length > 0} alCerrar={alCerrar} />
       </form>
@@ -186,15 +185,15 @@ export function ExportarChat({
 export function ExportarImportacion({ nombre, alExportar, alCerrar }: { nombre: string; alExportar: (eleccion: Eleccion) => void; alCerrar: () => void }) {
   const [eleccion, setEleccion] = useState(INICIAL);
   return (
-    <Dialogo etiqueta={textos.conversaciones} clase="dialogo panel exportar" prueba="exportar-importacion" alCerrar={alCerrar}>
+    <Dialogo etiqueta={t.documento.conversaciones} clase="dialogo panel exportar" prueba="exportar-importacion" alCerrar={alCerrar}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (eleccion.formatos.length) alExportar(eleccion);
         }}
       >
-        <h2>{textos.titulo.replace('{detalle}', () => nombre)}</h2>
-        <p class="tenue">{textos.todosLosChats}</p>
+        <h2>{t.documento.titulo.replace('{detalle}', () => nombre)}</h2>
+        <p class="tenue">{t.documento.todosLosChats}</p>
         <Opciones eleccion={eleccion} alCambiar={setEleccion} />
         <Botones listo={eleccion.formatos.length > 0} alCerrar={alCerrar} />
       </form>

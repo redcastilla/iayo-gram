@@ -1,4 +1,5 @@
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
+import { ponerIdioma } from '../i18n/indice.ts';
 import { ErrorApp, codigoDe } from '../modelo/errores.ts';
 import type { Interpretado, Peticion, Respuesta } from './protocolo.ts';
 import { Servicio, type Opciones } from './servicio.ts';
@@ -71,6 +72,10 @@ function ejecutar(p: Extract<Peticion, { operacion: string }>, opciones: Opcione
 self.addEventListener('message', async ({ data }: MessageEvent<Peticion>) => {
   if ('cancelar' in data) {
     enCurso.get(data.cancelar)?.abort();
+    return;
+  }
+  if ('idioma' in data) {
+    ponerIdioma(data.idioma, data.textos);
     return;
   }
   if ('interpretado' in data) {

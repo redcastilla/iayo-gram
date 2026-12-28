@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { numero, t } from '../../i18n/indice.ts';
 import type { VistaGaleria } from '../galeria.ts';
 import { Icono, type NombreIcono } from '../iconos.tsx';
@@ -7,7 +7,8 @@ const MARGEN = 3;
 
 /**
  * Barra de categorías en una sola fila. Si no caben, se desliza con las flechas, el dedo o el teclado. La activa
- * se queda pegada al borde al deslizar (`position: sticky`), así que siempre está a la vista.
+ * se queda pegada al borde al deslizar (`position: sticky`), así que siempre está a la vista. Si
+ * taparía más de la mitad de otra, en una ventana muy estrecha y con nombres largos, se desliza como las demás.
  */
 export function BarraCategorias({
   vistas,
@@ -25,6 +26,8 @@ export function BarraCategorias({
   const tira = useRef<HTMLDivElement>(null);
   const [mas, setMas] = useState({ antes: false, despues: false, desborda: false });
 
+  const activo = () => tira.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!;
+
   const medir = () => {
     // Un desplazamiento suave puede terminar después de cerrar el chat.
     if (!tira.current) return;
@@ -36,6 +39,12 @@ export function BarraCategorias({
     const { paddingLeft, paddingRight } = getComputedStyle(barra);
     const desborda = scrollWidth > barra.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) + 1;
     setMas((m) => (m.antes === antes && m.despues === despues && m.desborda === desborda ? m : { antes, despues, desborda }));
+
+    const otras = [...tira.current.children].filter((b) => b !== activo()) as HTMLElement[];
+    const suelta = activo().offsetWidth + MARGEN + Math.max(...otras.map((b) => b.offsetWidth)) / 2 > clientWidth;
+    if (suelta === tira.current.classList.contains('suelta')) return;
+    tira.current.classList.toggle('suelta', suelta);
+    mostrar(activo(), false);
   };
 
   /**
@@ -45,16 +54,17 @@ export function BarraCategorias({
   const posiciones = () => {
     const caja = tira.current!;
     const botones = [...caja.children] as HTMLElement[];
-    const activo = botones.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-    const tapado = botones[activo]!.offsetWidth + MARGEN;
+    const elegido = botones.indexOf(activo());
+    const suelta = caja.classList.contains('suelta');
+    const tapado = suelta ? 0 : activo().offsetWidth + MARGEN;
     return botones.map((boton, n) => {
       // Pegada, la activa está fuera de su sitio, que empieza donde acaba la anterior.
-      const previa = n === activo ? botones[n - 1] : undefined;
+      const previa = n === elegido && !suelta ? botones[n - 1] : undefined;
       const izquierda = previa ? previa.offsetLeft + previa.offsetWidth : boton.offsetLeft;
       return {
         boton,
-        alPrincipio: izquierda - (activo < n ? tapado : 0) - MARGEN,
-        alFinal: izquierda + boton.offsetWidth + (activo > n ? tapado : 0) + MARGEN - caja.clientWidth,
+        alPrincipio: izquierda - (elegido < n ? tapado : 0) - MARGEN,
+        alFinal: izquierda + boton.offsetWidth + (elegido > n ? tapado : 0) + MARGEN - caja.clientWidth,
       };
     });
   };
@@ -85,8 +95,8 @@ export function BarraCategorias({
     return () => observador.disconnect();
   }, []);
   // Las cantidades y las categorías presentes también cambian el ancho.
-  useEffect(medir);
-  useEffect(() => mostrar(tira.current!.querySelector<HTMLElement>('[aria-pressed="true"]')!, false), [activa]);
+  useLayoutEffect(medir);
+  useLayoutEffect(() => mostrar(activo(), false), [activa]);
 
   // Con el teclado basta el tabulador, que ya desliza la tira: las flechas son para el ratón y el dedo.
   const flecha = (sentido: -1 | 1, posible: boolean) => (

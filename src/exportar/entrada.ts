@@ -1,4 +1,4 @@
-import { diaHora, diaLocal, duracion, numero, plural, rangoDeDias, t, tamano } from '../i18n/indice.ts';
+import { diaHora, diaLocal, duracion, enFrase, numero, plural, rangoDeDias, t, tamano } from '../i18n/indice.ts';
 import { enlaceSeguro } from '../modelo/enlaces.ts';
 import { localDe } from '../modelo/mensajes.ts';
 import type { FichaChat, Mensaje, ResumenChat, Situado } from '../modelo/tipos.ts';
@@ -45,7 +45,7 @@ export interface Contexto {
 export function entradaDe(m: Mensaje, original: Situado | undefined, { chat, fotos, ocultas }: Contexto): Entrada {
   const enLocal = (fecha: number) => diaHora(fecha + (m.desfase ?? 0) * 60);
   const notas = [m.firma, m.bot && t.chat.via.replace('{detalle}', () => m.bot!)].filter((x): x is string => !!x);
-  if (m.editado !== null) notas.push(t.chat.editadoEl.replace('{detalle}', enLocal(m.editado)).toLowerCase());
+  if (m.editado !== null) notas.push(enFrase(t.chat.editadoEl.replace('{detalle}', enLocal(m.editado))));
   let reenvio: string | null = null;
   if (m.reenvio) {
     const { de, fecha } = m.reenvio;
@@ -70,7 +70,7 @@ export function entradaDe(m: Mensaje, original: Situado | undefined, { chat, fot
         detalle: [
           a.tamano !== null && tamano(a.tamano),
           a.duracion !== null && a.duracion > 0 && duracion(a.duracion),
-          motivo && t.chat.noDisponible.replace('{detalle}', motivo).toLowerCase(),
+          motivo && enFrase(t.chat.noDisponible.replace('{detalle}', enFrase(motivo))),
           enPapelera && t.documento.noIncluido,
         ]
           .filter(Boolean)

@@ -18,7 +18,7 @@ await crearZip(join(DESTINO, ORIGEN), archivosDeInforme());
 const paquete = await build({
   configFile: false,
   logLevel: 'error',
-  build: { write: false, minify: false, lib: { entry: resolve('src/worker/servicio.ts'), formats: ['iife'], name: 'Gram' } },
+  build: { write: false, minify: false, lib: { entry: resolve('scripts/ejemplo-entrada.ts'), formats: ['iife'], name: 'Gram' } },
 });
 const [{ output }] = paquete as { output: { code: string }[] }[] as [{ output: { code: string }[] }];
 
@@ -28,7 +28,8 @@ try {
   await pagina.goto(pathToFileURL(resolve('dist/index.html')).href);
   const { documentos, manifest } = await pagina.evaluate(
     async ({ codigo, zip, nombre }) => {
-      const { Servicio } = new Function(`${codigo}; return Gram;`)() as typeof import('../src/worker/servicio.ts');
+      const { Servicio, cambiarA } = new Function(`${codigo}; return Gram;`)() as typeof import('./ejemplo-entrada.ts');
+      cambiarA('es');
       const servicio = new Servicio({} as never);
       const bytes = Uint8Array.from(atob(zip), (c) => c.charCodeAt(0));
       const { chats } = await servicio.abrir({ tipo: 'zip', zip: new File([bytes], nombre) });

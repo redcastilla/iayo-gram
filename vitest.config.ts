@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  test: { include: ['tests/unidad/**/*.test.ts'], testTimeout: 60_000 },
+  test: { setupFiles: ['tests/unidad/idioma.ts'], include: ['tests/unidad/**/*.test.ts'], testTimeout: 60_000 },
 });

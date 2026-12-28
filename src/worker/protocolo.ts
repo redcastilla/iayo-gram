@@ -2,6 +2,7 @@ import type { Ajustes, Analisis, Condiciones, Seccion } from '../analisis/tipos.
 import type { Interprete, TareaHtml } from '../formatos/html/interprete.ts';
 import type { Alcance, PedidoExportacion, ResultadoExportacion } from '../exportar/tipos.ts';
 import type { InformeComprimido } from '../informe/tipos.ts';
+import type { Textos } from '../i18n/es.ts';
 import type { CodigoError } from '../modelo/errores.ts';
 import type { FichaChat, Galeria, HallazgosChat, Mensaje, ResultadoAbrir, Situado } from '../modelo/tipos.ts';
 import type { EntradaZip, ResultadoZip } from './comprimir.ts';
@@ -37,6 +38,8 @@ export type Operacion = keyof Operaciones;
 export type Peticion =
   | { [O in Operacion]: { id: number; operacion: O; datos: Operaciones[O]['datos'] } }[Operacion]
   | { cancelar: number }
+  /** Los textos los pone el hilo principal: el Worker no lleva dentro los diccionarios. */
+  | { idioma: string; textos: Textos }
   | Interpretado;
 
 /** Respuesta del hilo principal, el único que tiene `DOMParser`, a un `interpretar` del Worker. */

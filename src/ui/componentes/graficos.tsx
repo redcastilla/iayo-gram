@@ -4,8 +4,6 @@ import type { Grupo, Unidad } from '../../analisis/tipos.ts';
 import { numero, plural, t } from '../../i18n/indice.ts';
 import { alMover, nivelDe, nombreCorto, nombreDePeriodo } from '../analisis.ts';
 
-const textos = t.analisis;
-
 /**
  * Botones en cuadrícula con una sola parada del tabulador: dentro se mueve con las flechas. La cifra que se está
  * mirando se escribe debajo, sin volver a pintar los cientos de botones.
@@ -16,7 +14,7 @@ function useCuadricula(total: number, columnas: number, inicial: number, texto: 
   const lectura = useRef<HTMLParagraphElement>(null);
   const actual = Math.min(parada, total - 1);
   const mirar = (i: number | null) => {
-    lectura.current!.textContent = i === null ? textos.pasaPorEncima : texto(i);
+    lectura.current!.textContent = i === null ? t.analisis.pasaPorEncima : texto(i);
   };
   // Con otros filtros, lo que se leía ya no vale.
   useEffect(() => {
@@ -51,7 +49,7 @@ function useCuadricula(total: number, columnas: number, inicial: number, texto: 
   // Los botones ya llevan su texto: repetirlo aquí cansaría en un lector de pantalla.
   const pie = (
     <p ref={lectura} class="lectura tenue" aria-hidden="true">
-      {textos.pasaPorEncima}
+      {t.analisis.pasaPorEncima}
     </p>
   );
   return { grupo, boton, pie };
@@ -69,7 +67,7 @@ export function Barras({ grupos, unidad, alPulsar }: { grupos: Grupo[]; unidad: 
     <div class="grafico">
       <p class="grafico-maximo tenue pequeno">{numero(maximo)}</p>
       <div class="deslizable">
-        <div class="barras" {...grupo} aria-label={textos.secciones.evolucion} style={{ minWidth: `${grupos.length * 8}px` }} data-prueba="barras">
+        <div class="barras" {...grupo} aria-label={t.analisis.secciones.evolucion} style={{ minWidth: `${grupos.length * 8}px` }} data-prueba="barras">
           {grupos.map((g, i) => (
             <button key={g.inicio} {...boton(i, !g.mensajes, `evolucion-${g.inicio}`, () => alPulsar(g))}>
               <span style={{ height: g.mensajes ? `max(3px, ${(g.mensajes / maximo) * 100}%)` : '0' }} />
@@ -96,8 +94,8 @@ export function MapaDeCalor({ calor, alPulsar }: { calor: number[]; alPulsar: (d
   return (
     <div class="grafico">
       <div class="deslizable">
-        <div class="calor" {...grupo} aria-label={textos.secciones.calor} data-prueba="calor">
-          {textos.diasCortos.map((d, diaSemana) => (
+        <div class="calor" {...grupo} aria-label={t.analisis.secciones.calor} data-prueba="calor">
+          {t.analisis.diasCortos.map((d, diaSemana) => (
             <div key={d} class="calor-fila">
               <span aria-hidden="true">{d}</span>
               {HORAS.map((h) => {
@@ -115,11 +113,11 @@ export function MapaDeCalor({ calor, alPulsar }: { calor: number[]; alPulsar: (d
         </div>
       </div>
       <p class="leyenda pequeno tenue" aria-hidden="true">
-        {textos.menos}
+        {t.analisis.menos}
         {[0, 1, 2, 3, 4, 5].map((n) => (
           <span key={n} data-nivel={n} />
         ))}
-        {textos.mas}
+        {t.analisis.mas}
       </p>
       {pie}
     </div>
@@ -128,8 +126,8 @@ export function MapaDeCalor({ calor, alPulsar }: { calor: number[]; alPulsar: (d
 
 /** «Lunes, de 10:00 a 10:59». */
 export const franjaDe = (diaSemana: number, hora: number): string => {
-  const nombre = textos.diasSemana[diaSemana]!;
-  return textos.franja.replace('{detalle}', nombre.charAt(0).toUpperCase() + nombre.slice(1)).replaceAll('{desde}', String(hora));
+  const nombre = t.analisis.diasSemana[diaSemana]!;
+  return t.analisis.franja.replace('{detalle}', nombre.charAt(0).toUpperCase() + nombre.slice(1)).replaceAll('{desde}', String(hora));
 };
 
 /** Una fila de una clasificación: pulsarla abre sus mensajes. */

@@ -2,7 +2,8 @@ import { BlobReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js/lib/zip-
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ADJUNTOS_CONVERSACION, CONVERSACION } from '../sinteticos/conversacion.ts';
 import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
@@ -53,6 +54,8 @@ class Firefox {
 
   static async abrir(perfil: string): Promise<Firefox> {
     mkdirSync(perfil, { recursive: true });
+    // Los tests comprueban los textos en español.
+    writeFileSync(join(perfil, 'user.js'), 'user_pref("intl.accept_languages", "es-ES,es");\n');
     const proceso = spawn(RUTA!, ['-no-remote', '-headless', '-profile', perfil, '--remote-debugging-port', '0']);
     const url = await new Promise<string>((ok, mal) => {
       proceso.stderr!.on('data', (d) => {

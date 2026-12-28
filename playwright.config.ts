@@ -17,7 +17,7 @@ export default defineConfig({
   workers: 3,
   forbidOnly: true,
   reporter: 'list',
-  use: { viewport: { width: 1280, height: 900 } },
+  use: { locale: 'es-ES', viewport: { width: 1280, height: 900 } },
   projects: [
     { name: 'edge', use: { channel: 'msedge' } },
     ...(CHROME ? [{ name: 'chrome', testMatch: ['visor.spec.ts', 'exportar.spec.ts', 'informe.spec.ts', 'analisis.spec.ts'], grepInvert: /100\.000|el diálogo/, use: { channel: 'chrome' } }] : []),

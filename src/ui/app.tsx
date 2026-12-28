@@ -75,8 +75,8 @@ export function App({ elegidas }: { elegidas: Preferencias }) {
   // Un favorito con otra elección no recarga la página: solo cambia el final de la dirección.
   useEffect(() => {
     const alCambiarDireccion = () => {
-      const { tema } = deDireccion(location.hash);
-      if (tema) preferir({ tema });
+      const { idioma, tema } = deDireccion(location.hash);
+      if (idioma || tema) preferir({ ...(idioma && { idioma }), ...(tema && { tema }) });
     };
     addEventListener('hashchange', alCambiarDireccion);
     return () => removeEventListener('hashchange', alCambiarDireccion);

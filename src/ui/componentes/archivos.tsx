@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { diaDe, duracion, plural, t, tamano } from '../../i18n/indice.ts';
+import { diaDe, duracion, enFrase, plural, t, tamano } from '../../i18n/indice.ts';
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
 import type { Aviso, Elemento, EnlaceChat, Faltante, FichaChat, Galeria, ResumenChat } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
@@ -225,7 +225,7 @@ export function Archivos({
           onClick={() => comprimir(deCategoria, vista === 'todo' ? t.zip.todo : t.galeria.vistas[vista], vista === 'todo')}
         >
           <Icono nombre="descargar" />
-          {t.galeria.descargarCategoria.replace('{detalle}', t.galeria.vistas[vista].toLowerCase().replace('gif', 'GIF'))}
+          {t.galeria.descargarCategoria.replace('{detalle}', enFrase(t.galeria.vistas[vista]))}
         </button>
       )}
     </>
