@@ -60,6 +60,10 @@ for (const tema of TEMAS) {
       await revisar(app, `diálogo de ${dialogo}`);
       await app.keyboard.press('Escape');
     }
+    await dato(app, 'licencias').click();
+    await expect(dato(app, 'dialogo-licencias')).toContainText('Copyright (c) 2015 Bodymovin');
+    await revisar(app, 'licencias');
+    await app.keyboard.press('Escape');
     await app.locator('.importacion-fila .redondo').first().click();
     await revisar(app, 'opciones de una importación');
   });
@@ -98,7 +102,7 @@ test('con el teclado se salta al contenido y se llega a todo', async ({ app }, i
   await abrir(app, info.outputPath('chat'), 'claro');
   await expect(dato(app, 'titulo')).toBeFocused();
   const vistos: string[] = [];
-  for (let i = 0; i < 60 && !vistos.at(-1)?.startsWith('IAyo'); i++) {
+  for (let i = 0; i < 60 && vistos.at(-1) !== 'Licencias'; i++) {
     await app.keyboard.press('Tab');
     vistos.push(
       await app.evaluate(() => {
@@ -112,5 +116,5 @@ test('con el teclado se salta al contenido y se llega a todo', async ({ app }, i
   }
   expect(vistos.filter((v) => v.startsWith('sin foco'))).toEqual([]);
   for (const nombre of ['Abrir otra exportación', 'Exportar chat', 'Informe técnico', 'Descargar todo (.zip)']) expect(vistos).toContain(nombre);
-  expect(vistos.at(-1)).toBe('IAyo');
+  expect(vistos.at(-1)).toBe('Licencias');
 });

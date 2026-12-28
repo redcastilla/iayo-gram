@@ -259,6 +259,8 @@ td, thead th:not(:first-child) { padding-left: .6rem; }
 
 .pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; }
 .pie a { color: var(--azul); text-decoration: none; }
+.pie > .enlace { min-height: 0; font-weight: 400; font-size: inherit; }
+.pie > .enlace:hover { text-decoration: underline; }
 .pie a:hover, .pie a:focus-visible { text-decoration: underline; }
 
 button:disabled { opacity: .5; cursor: default; }
@@ -477,6 +479,9 @@ dialog::backdrop { background: rgb(20 24 36 / .7); }
 .dialogo { width: min(32rem, calc(100vw - 2rem)); border: 0; border-radius: 1rem; padding: 0; }
 .dialogo.panel { padding: 1.5rem; }
 .dialogo p + p { margin-top: .75rem; }
+.licencias { width: min(46rem, calc(100vw - 2rem)); color: var(--texto); text-align: left; }
+.licencias h2 { margin-bottom: .5rem; }
+.licencias pre { max-height: 50vh; margin: 1rem 0 0; padding: .85rem; overflow: auto; border: 1px solid var(--borde); border-radius: .6rem; background: var(--fondo); font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialogo .acciones { margin-top: 1.25rem; justify-content: flex-end; }
 .exportar { max-height: calc(100dvh - 1.5rem); overflow-y: auto; }
 .exportar h2 { margin-bottom: 1rem; overflow-wrap: anywhere; }

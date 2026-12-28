@@ -1,8 +1,13 @@
+import { useState } from 'preact/hooks';
+import licencia from '../../../LICENSE?raw';
 import logotipo from '../../../marca/iayo-logotipo.png?inline';
+import avisos from '../../../THIRD_PARTY_NOTICES.txt?raw';
 import { CODIGOS, IDIOMAS, type Idioma } from '../../i18n/idiomas.ts';
 import { t } from '../../i18n/indice.ts';
+import { VERSION } from '../../version.ts';
 import { Icono, conAyuda } from '../iconos.tsx';
 import { idiomaDe, type Preferencias } from '../preferencias.ts';
+import { Dialogo } from './dialogo.tsx';
 
 /** «IAyo» en texto corrido: siempre con sus dos colores. */
 export function IAyo() {
@@ -63,6 +68,7 @@ export function Cabecera({
 }
 
 export function Pie() {
+  const [abiertas, setAbiertas] = useState(false);
   return (
     <footer class="pie">
       <p>
@@ -72,6 +78,26 @@ export function Pie() {
         </a>
       </p>
       <p>{t.pie.afiliacion}</p>
+      <button type="button" class="enlace" data-prueba="licencias" onClick={() => setAbiertas(true)}>
+        {t.pie.licencias}
+      </button>
+      {abiertas && (
+        // Quien solo tenga este archivo debe poder leer los avisos que exigen esas licencias.
+        <Dialogo etiqueta={t.pie.licencias} clase="dialogo panel licencias" prueba="dialogo-licencias" alCerrar={() => setAbiertas(false)}>
+          <h2>
+            {t.pie.licencias} · IAyo Gram {VERSION}
+          </h2>
+          <p>{t.licencias.texto}</p>
+          <pre tabIndex={0} role="group" aria-label={t.pie.licencias}>
+            {`${licencia}\n${avisos}`}
+          </pre>
+          <div class="acciones">
+            <button type="button" class="boton principal" onClick={() => setAbiertas(false)}>
+              {t.cerrarAviso}
+            </button>
+          </div>
+        </Dialogo>
+      )}
     </footer>
   );
 }

@@ -80,7 +80,7 @@ export const fr: Textos = {
   local: {
     titulo: 'Tout reste sur votre ordinateur',
     texto: 'Sans serveur, sans compte et sans connexion.',
-    recuerdo: 'La liste d’importations et les favoris ne sont enregistrés dans ce navigateur que si vous cochez la case.',
+    recuerdo: 'La liste d’importations, les favoris, la langue et le thème ne sont enregistrés dans ce navigateur que si vous cochez la case.',
   },
   fases: {
     abriendo: 'Ouverture des fichiers…',

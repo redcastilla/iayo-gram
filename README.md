@@ -1,11 +1,30 @@
 # IAyo Gram
 
-Gestor de conversaciones exportadas de Telegram. Todo se procesa en tu equipo: un único archivo HTML, sin
-servidor, sin analítica y sin conexión a internet.
+Gestor de conversaciones exportadas de Telegram: léelas, busca, analiza, exporta y documenta. Es un único archivo HTML
+que se abre con doble clic. Todo se procesa en tu equipo, sin servidor, sin analítica y sin conexión a internet.
 
-**En desarrollo.** De momento abre exportaciones de Telegram Desktop en formato JSON o HTML, de un chat o de la
-cuenta completa (carpeta, ZIP o archivos sueltos). Si puedes elegir, exporta en
-JSON: el HTML trae menos datos.
+[English summary](#english-summary) · [Cambios de cada versión](CHANGELOG.md)
+
+![Pantalla de inicio, con la zona para arrastrar la exportación](docs/capturas/inicio.webp)
+
+## Empezar
+
+1. En Telegram Desktop, abre el chat, pulsa el menú de los tres puntos y elige «Exportar historial del chat». Para la
+   cuenta completa, ve a «Ajustes > Avanzado > Exportar datos de Telegram».
+2. Elige el formato JSON y marca los adjuntos que quieras conservar. También sirve el HTML, pero trae menos datos.
+3. Abre `index.html` en Edge, Chrome o Firefox y arrastra la carpeta exportada, o su ZIP.
+
+El archivo `index.html` se genera con los pasos de [Desarrollo](#desarrollo).
+
+## Qué hace
+
+| Galería | Lector |
+| --- | --- |
+| ![Galería con fotos, documentos y audio](docs/capturas/galeria.webp) | ![Lector del chat con una búsqueda](docs/capturas/lector.webp) |
+| **Análisis** | **Tema oscuro, en inglés** |
+| ![Análisis de la actividad del chat](docs/capturas/analisis.webp) | ![Lector en tema oscuro y en inglés](docs/capturas/tema-oscuro.webp) |
+
+Las capturas son de un chat inventado: ni las personas ni los mensajes existen.
 
 - **Importaciones** en un panel lateral: cambia de una a otra, ponles nombre, ordénalas, fíjalas y exporta sus
   adjuntos o sus conversaciones sin entrar en ellas.
@@ -23,6 +42,8 @@ JSON: el HTML trae menos datos.
 - **Informe técnico** de un chat: un PDF y un `manifest.json` con la huella SHA-256 de cada archivo, todos los mensajes,
   los adjuntos que faltan y las direcciones, IP y hashes citados.
 - **Descargas** de un archivo, de la selección o de una categoría en ZIP, con carpetas por tipo.
+- **Siete idiomas**: español, inglés, catalán, francés, alemán, italiano y portugués de Portugal. Lo que exportas sale
+  en el idioma elegido. Las traducciones no las ha revisado una persona nativa: si ves un error, avisa.
 - **Tema claro y oscuro**, y manejo completo con el teclado.
 - **Papelera** que solo oculta archivos en la galería y en las descargas. La aplicación nunca borra ni modifica
   tu exportación.
@@ -36,16 +57,16 @@ JSON: el HTML trae menos datos.
   de cada importación, su posición en la lista, su fecha, las del primer y el último mensaje, cuál se abrió la última
   y el acceso a su carpeta o ZIP. De los mensajes marcados solo guarda su identificador numérico y la posición de su
   chat en la exportación. Nunca guarda textos, autores ni adjuntos.
-- El tema elegido, claro u oscuro, se guarda igual: solo con la casilla. Sin ella va al final de la dirección
-  (`#oscuro`), que puedes añadir a tus favoritos.
+- La primera vez usa el idioma del navegador, si es uno de los siete, o inglés, y el tema claro. Lo que elijas a mano
+  se guarda igual: solo con la casilla. Sin ella va al final de la dirección (`#en-oscuro`), que puedes añadir a tus
+  favoritos.
 - Al volver o recargar, se abre sola la última importación si el navegador aún permite leerla. Si no, el botón
   «Continuar con…» vuelve a pedir ese permiso.
 - Edge y Chrome pueden retirar el permiso de lectura al recargar o cerrar la página. Entonces lo piden una vez por
   importación, la primera vez que la abres o la exportas. Lo leído se conserva en memoria hasta la próxima recarga.
 - Los navegadores comparten ese espacio entre todos los HTML abiertos desde el disco: otro HTML local, abierto en el
   mismo navegador, podría ver las fechas, los nombres de la lista y de las carpetas, y esos
-  identificadores. No actives la casilla en un equipo
-  compartido.
+  identificadores. No actives la casilla en un equipo compartido.
 - Al desactivar la casilla se borra todo lo guardado, y «Quitar de la lista» borra lo de esa importación. Tus
   exportaciones no se tocan. Ninguna página puede volver a leer lo borrado, pero el navegador puede tardar en
   eliminar los restos de sus archivos internos.
@@ -67,8 +88,9 @@ JSON: el HTML trae menos datos.
   1.280 píxeles). Los textos ocultos aparecen plegados.
 - **PDF**: en A4, con texto que se puede seleccionar, copiar y buscar, también los emojis y otros alfabetos.
 - **TXT**: solo texto.
-- **CSV**: una fila por mensaje, en UTF-8 con BOM y separado por punto y coma, para abrirlo con Excel en español. Un
-  texto que Excel tomaría por una fórmula lleva un apóstrofo delante.
+- **CSV**: una fila por mensaje, en UTF-8 con BOM y separado por punto y coma, para abrirlo con Excel en español. En
+  otros idiomas, Excel puede pedir que indiques el separador al importarlo. Un texto que Excel tomaría por una fórmula
+  lleva un apóstrofo delante.
 
 En PDF, TXT y CSV, los textos ocultos se escriben con la marca «Oculto». HTML y PDF se dividen en partes de 5.000
 mensajes, o menos si hay muchas fotos. Las fotos de la papelera no se incluyen. En Windows, las banderas se ven en el
@@ -107,13 +129,36 @@ Firefox el ZIP se prepara entero antes de guardarse, así que conviene descargar
 npm install
 npm test             # tests unitarios
 npm run build        # genera dist/index.html
-npm run test:e2e     # prueba dist/index.html en Edge y Firefox
+npm run test:e2e     # prueba dist/index.html en Edge, Chrome y Firefox
+node scripts/capturas.mts          # rehace las capturas, con un chat inventado
+node scripts/ejemplo-informe.mts   # crea un informe técnico de ejemplo
 ```
+
+Los textos están en `src/i18n/`, un archivo por idioma. Los tests usan solo datos inventados: no incluyas nunca una
+exportación real en el repositorio ni en un aviso de error.
+
+## English summary
+
+IAyo Gram is a local manager for conversations exported from Telegram Desktop (JSON or HTML; a single chat or a full
+account; folder or ZIP). It is one HTML file that you open with a double click: no server, no analytics, no network
+requests.
+
+- Read and search chats with their formatting, replies, reactions, polls and attachments, even with 100,000 messages.
+- Browse photos, videos, voice messages, stickers, documents and links, and download them as a ZIP.
+- Analyse activity, participation, words and emojis, reactions and shared domains.
+- Export to HTML, PDF, TXT and CSV, or create a technical report with SHA-256 hashes.
+- Use it in Spanish, English, Catalan, French, German, Italian or Portuguese. It starts in your browser's language, or in
+  English. The translations have not been reviewed by native speakers.
+- By default nothing is saved in the browser. An optional checkbox remembers your list of imports, never your messages.
+
+To build it, run `npm install` and `npm run build`; the result is `dist/index.html`. The code is under the MIT licence.
+The IAyo name and logo are not covered by it. This project is not affiliated with Telegram.
 
 ## Licencia
 
 Código bajo licencia [MIT](LICENSE). Los avisos de terceros están en
-[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). El nombre y el logotipo de IAyo no se ceden con la
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) y, dentro de la aplicación, en «Licencias», al pie. Las funciones y la
+estructura parten de [WhatsApp Media Extractor](https://github.com/sirvishiny/whatsApp-media-extractor). El nombre y el logotipo de IAyo no se ceden con la
 licencia del código.
 
 IAyo Gram es un proyecto de [IAyo](https://iayo.es) y no está afiliado a Telegram.

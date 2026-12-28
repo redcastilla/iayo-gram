@@ -80,7 +80,7 @@ export const pt: Textos = {
   local: {
     titulo: 'Tudo fica no teu computador',
     texto: 'Sem servidores, sem contas e sem ligação.',
-    recuerdo: 'Só guarda a lista de importações e os marcadores neste navegador se ativares a caixa.',
+    recuerdo: 'Só guarda a lista de importações, os marcadores, o idioma e o tema neste navegador se ativares a caixa.',
   },
   fases: {
     abriendo: 'A abrir os ficheiros…',

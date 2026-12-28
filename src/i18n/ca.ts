@@ -80,7 +80,7 @@ export const ca: Textos = {
   local: {
     titulo: 'Tot es queda al teu equip',
     texto: 'Sense servidors, sense comptes i sense connexió.',
-    recuerdo: 'Només desa la llista d’importacions i els marcadors en aquest navegador si actives la casella.',
+    recuerdo: 'Només desa la llista d’importacions, els marcadors, l’idioma i el tema en aquest navegador si actives la casella.',
   },
   fases: {
     abriendo: 'S’estan obrint els fitxers…',

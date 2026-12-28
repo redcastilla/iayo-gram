@@ -80,7 +80,7 @@ export const de: Textos = {
   local: {
     titulo: 'Alles bleibt auf Ihrem Computer',
     texto: 'Ohne Server, ohne Konto und ohne Verbindung.',
-    recuerdo: 'Importliste und Lesezeichen werden nur dann in diesem Browser gespeichert, wenn Sie das Kästchen aktivieren.',
+    recuerdo: 'Importliste, Lesezeichen, Sprache und Design werden nur dann in diesem Browser gespeichert, wenn Sie das Kästchen aktivieren.',
   },
   fases: {
     abriendo: 'Dateien werden geöffnet…',

@@ -64,6 +64,11 @@ The MIT License (MIT)
 
 Copyright (c) 2015 Bodymovin
 
+Incluye, también con licencia MIT:
+- BezierEasing, by Gaëtan Renaudeau 2014 - 2015 – MIT License
+- Transformation Matrix v2.0, (c) Epistemex 2014-2015, www.epistemex.com
+  By Ken Fyrstenberg. Contributions by leeoniya. License: MIT, header required.
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

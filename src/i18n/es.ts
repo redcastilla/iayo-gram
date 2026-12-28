@@ -92,7 +92,7 @@ export const es = {
   local: {
     titulo: 'Todo se queda en tu equipo',
     texto: 'Sin servidores, sin cuentas y sin conexión.',
-    recuerdo: 'Solo guarda la lista de importaciones y los marcadores en este navegador si activas la casilla.',
+    recuerdo: 'Solo guarda la lista de importaciones, los marcadores, el idioma y el tema en este navegador si activas la casilla.',
   },
   fases: {
     abriendo: 'Abriendo los archivos…',

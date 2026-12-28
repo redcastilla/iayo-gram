@@ -80,7 +80,7 @@ export const it: Textos = {
   local: {
     titulo: 'Tutto resta sul tuo computer',
     texto: 'Senza server, senza account e senza connessione.',
-    recuerdo: 'Salva l’elenco delle importazioni e i segnalibri in questo browser solo se attivi la casella.',
+    recuerdo: 'Salva l’elenco delle importazioni, i segnalibri, la lingua e il tema in questo browser solo se attivi la casella.',
   },
   fases: {
     abriendo: 'Apertura dei file…',

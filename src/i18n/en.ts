@@ -80,7 +80,7 @@ export const en: Textos = {
   local: {
     titulo: 'Everything stays on your computer',
     texto: 'No servers, no accounts and no connection.',
-    recuerdo: 'It only saves the list of imports and the bookmarks in this browser if you tick the box.',
+    recuerdo: 'It only saves the list of imports, the bookmarks, the language and the theme in this browser if you tick the box.',
   },
   fases: {
     abriendo: 'Opening the files…',
