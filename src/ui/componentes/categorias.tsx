@@ -117,7 +117,7 @@ export function BarraCategorias({
           >
             <Icono nombre={iconos[v]} />
             {t.galeria.vistas[v]}
-            {v !== 'ficha' && <span class="cantidad"> {numero(cantidades.get(v) ?? 0)}</span>}
+            {v !== 'ficha' && v !== 'analisis' && <span class="cantidad"> {numero(cantidades.get(v) ?? 0)}</span>}
           </button>
         ))}
       </div>

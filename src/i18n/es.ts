@@ -146,6 +146,7 @@ export const es = {
     vistas: {
       todo: 'Todo',
       chat: 'Leer chat',
+      analisis: 'Análisis',
       fotos: 'Fotos',
       videos: 'Vídeos',
       videomensajes: 'Videomensajes',
@@ -368,6 +369,10 @@ export const es = {
     rangos: { todo: 'Todo el chat', mes: 'Últimos 30 días', anyo: 'Último año', fechas: 'Entre fechas' },
     desdeElUltimo: 'Contados desde el último mensaje del chat, el {detalle}.',
     vacio: 'No hay mensajes en estas fechas.',
+    parado: 'El análisis se ha detenido.',
+    analizar: 'Analizar',
+    ninguno: 'No hay ninguno.',
+    unSoloPeriodo: 'El chat solo abarca uno. Agrupa por periodos más cortos para poder comparar.',
     vacioTotal: 'Este chat no tiene mensajes que analizar.',
     cifras: { mensajes: 'Mensajes', participantes: 'Participantes', diasActivos: 'Días activos', adjuntos: 'Adjuntos' },
     sinServicio: {
@@ -421,7 +426,7 @@ export const es = {
       dominios: 'No hay enlaces.',
     } satisfies Record<Seccion, string>,
     descargar: 'Descargar CSV',
-    descargarDe: 'Descargar en CSV: {detalle}',
+    descargarDe: 'Descargar CSV: {detalle}',
     descargado: '«{detalle}»: cifras guardadas en la carpeta de descargas del navegador.',
     verMas: 'Ver más',
     verMenos: 'Ver menos',
@@ -463,8 +468,6 @@ export const es = {
     mas: 'Más',
     volver: 'Volver al análisis',
     lista: {
-      dia: '{detalle}',
-      deDia: 'Adjuntos: {detalle}',
       persona: 'Mensajes de {detalle}',
       palabra: 'Mensajes con la palabra «{detalle}»',
       emoji: 'Mensajes con {detalle}',

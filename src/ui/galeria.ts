@@ -1,5 +1,6 @@
 import { IDIOMA } from '../i18n/indice.ts';
 import type { ClaseAdjunto, Elemento, Galeria } from '../modelo/tipos.ts';
+import { ANALISIS_INICIAL, type SesionAnalisis } from './analisis.ts';
 import { LECTOR_INICIAL, type SesionLector } from './lector.ts';
 import { palabrasDe, simplificar } from '../modelo/texto.ts';
 
@@ -8,7 +9,7 @@ export const CATEGORIAS = [
   'fotos', 'videos', 'videomensajes', 'voz', 'audio', 'gif', 'pegatinas', 'documentos',
 ] as const;
 export type Categoria = (typeof CATEGORIAS)[number];
-export type VistaGaleria = 'todo' | 'chat' | Categoria | 'enlaces' | 'faltan' | 'papelera' | 'ficha';
+export type VistaGaleria = 'todo' | 'chat' | Categoria | 'enlaces' | 'faltan' | 'papelera' | 'ficha' | 'analisis';
 export type OrdenGaleria = 'original' | 'nombre' | 'tamano';
 
 const CATEGORIA_DE: Record<ClaseAdjunto, Categoria> = {
@@ -43,6 +44,7 @@ export interface SesionGaleria {
   /** `null` mientras no se han buscado. */
   repetidos: string[][] | null;
   lector: SesionLector;
+  analisis: SesionAnalisis;
 }
 
 export const SESION_INICIAL: SesionGaleria = {
@@ -53,6 +55,7 @@ export const SESION_INICIAL: SesionGaleria = {
   papelera: new Map(),
   repetidos: null,
   lector: LECTOR_INICIAL,
+  analisis: ANALISIS_INICIAL,
 };
 
 export function aPapelera(sesion: SesionGaleria, rutas: Iterable<string>): SesionGaleria {

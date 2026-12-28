@@ -74,7 +74,7 @@ for (const tipo of ['carpeta', 'ZIP'] as const) {
       tipo === 'ZIP' ? await crearZip(info.outputPath('chat.zip'), EXPORTACION) : crearCarpeta(info.outputPath('chat'), EXPORTACION);
     await abrirGaleria(app, ruta);
     await expect(dato(app, 'categorias').getByRole('button')).toHaveText([
-      'Todo 7', 'Leer chat 10', 'Fotos 2', 'Notas de voz 1', 'Pegatinas 1', 'Documentos 3', 'Enlaces 1', 'No disponibles 1', 'Papelera 0', 'Ficha',
+      'Todo 7', 'Leer chat 10', 'Análisis', 'Fotos 2', 'Notas de voz 1', 'Pegatinas 1', 'Documentos 3', 'Enlaces 1', 'No disponibles 1', 'Papelera 0', 'Ficha',
     ]);
     await expect(tarjetas(app)).toHaveCount(7);
     await expect(tarjetas(app).first()).toContainText('En 2 mensajes');

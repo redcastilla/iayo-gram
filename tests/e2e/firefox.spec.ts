@@ -289,3 +289,26 @@ test('Firefox: exporta el chat en los cuatro formatos', async ({}, info) => {
     await f.cerrar();
   }
 });
+
+test('Firefox: analiza un chat, abre los mensajes de una cifra y vuelve', async ({}, info) => {
+  const f = await Firefox.abrir(info.outputPath('perfil'));
+  try {
+    const datos = chat([mensaje(1, { text: '', text_entities: [{ type: 'plain', text: 'Paella 👩‍👩‍👧 en ' }, { type: 'link', text: 'https://a.example/b' }] }), mensaje(2, { text: 'Paella, col·legi', reply_to_message_id: 1 })], { name: 'En Firefox' });
+    await f.ir(APP);
+    await f.elegir('[data-prueba="archivo"]', await crearZip(info.outputPath('a.zip'), { 'result.json': aJson(datos) }));
+    await expect.poll(() => f.texto('categorias')).toContain('Análisis');
+    await f.evaluar(`document.querySelector('.categorias-tira button:nth-child(3)').click()`);
+    await expect.poll(() => f.texto('lista-palabras')).toMatch(/paella\s*2 veces/);
+    expect(await f.texto('lista-palabras')).toContain('col·legi');
+    expect(await f.texto('lista-emojis')).toContain('👩‍👩‍👧');
+    expect(await f.texto('lista-dominios')).toContain('a.example');
+    expect(await f.evaluar('document.documentElement.scrollWidth - innerWidth')).toBeLessThanOrEqual(0);
+    await f.evaluar(`document.querySelector('[data-prueba="lista-palabras"] .dato-abrir').click()`);
+    await expect.poll(() => f.evaluar(`document.querySelectorAll('[data-prueba="lista-mensajes"] .hallazgo').length`)).toBe(2);
+    await f.evaluar(`document.querySelector('[data-prueba="lista-mensajes"] > button').click()`);
+    await expect.poll(() => f.evaluar(`document.activeElement?.dataset.dato ?? ''`)).toBe('palabras-paella');
+    expect(f.eventos.filter((e) => !/^red: (about|resource|chrome|moz-extension):/.test(e))).toEqual([]);
+  } finally {
+    await f.cerrar();
+  }
+});

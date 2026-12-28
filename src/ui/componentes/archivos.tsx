@@ -24,10 +24,12 @@ import {
   type VistaGaleria,
 } from '../galeria.ts';
 import { Icono, conAyuda, type NombreIcono } from '../iconos.tsx';
+import type { SesionAnalisis } from '../analisis.ts';
 import type { SesionLector } from '../lector.ts';
 import { nombreSeguro, rutasDeZip } from '../nombres.ts';
 import { nombreDeChat } from '../selector.ts';
 import { TodoEnLocal } from './carga.tsx';
+import { VistaAnalisis } from './analisis.tsx';
 import { BarraCategorias } from './categorias.tsx';
 import { Ficha, informa } from './chats.tsx';
 import { useDescargaZip, type Resultado } from './descarga.tsx';
@@ -186,12 +188,14 @@ export function Archivos({
     setSalto((n) => n + 1);
   };
   const cambiarLector = (cambio: Partial<SesionLector>) => setSesion((s) => ({ ...s, lector: { ...s.lector, ...cambio } }));
+  const cambiarAnalisis = (cambio: Partial<SesionAnalisis>) => setSesion((s) => ({ ...s, analisis: { ...s.analisis, ...cambio } }));
 
   const esDeArchivos = vista === 'todo' || CATEGORIAS.some((c) => c === vista);
   const marcadas = visibles.reduce((n, e) => n + Number(seleccion.has(e.ruta)), 0);
   const vistas: VistaGaleria[] = [
     'todo',
     'chat',
+    'analisis',
     ...CATEGORIAS.filter((c) => tarjetas.some((e) => categoriaDe(e) === c)),
     ...(galeria.enlaces.length ? (['enlaces'] as const) : []),
     ...(galeria.faltan.length ? (['faltan'] as const) : []),
@@ -263,6 +267,19 @@ export function Archivos({
               setSesion((s) => restaurar(s, [principal.get(ruta) ?? ruta]));
               setNota(null);
             }}
+          />
+        )}
+
+        {vista === 'analisis' && (
+          <VistaAnalisis
+            ficha={ficha}
+            chat={chat}
+            sesion={sesion.analisis}
+            alCambiar={cambiarAnalisis}
+            alIr={verEnChat}
+            ocupados={ocupados}
+            alAvisar={(texto) => setNota({ texto })}
+            alFallar={alFallar}
           />
         )}
 
@@ -499,6 +516,7 @@ const ICONO_DE_VISTA: Record<VistaGaleria, NombreIcono> = {
   ...ICONOS,
   todo: 'capas',
   chat: 'conversacion',
+  analisis: 'analisis',
   enlaces: 'enlace',
   faltan: 'aviso',
   papelera: 'papelera',

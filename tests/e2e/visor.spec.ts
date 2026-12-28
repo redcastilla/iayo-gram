@@ -64,8 +64,8 @@ for (const ancho of [1440, 1000, 700, 360]) {
     await app.setViewportSize({ width: ancho, height: 800 });
     await abrir(app, info.outputPath('todo'));
     const botones = dato(app, 'categorias').locator('.categorias-tira button');
-    await expect(botones).toHaveCount(14);
-    for (let i = 0; i < 14; i++) {
+    await expect(botones).toHaveCount(15);
+    for (let i = 0; i < 15; i++) {
       const boton = botones.nth(i);
       await boton.focus();
       await boton.press('Enter');
@@ -78,8 +78,8 @@ for (const ancho of [1440, 1000, 700, 360]) {
     expect((await barra(app)).desborda).toBe(true);
 
     // Con las flechas se llega a los dos extremos, y la activa no se pierde de vista.
-    await botones.nth(6).focus();
-    await botones.nth(6).press('Enter');
+    await botones.nth(7).focus();
+    await botones.nth(7).press('Enter');
     const [antes, despues] = [app.locator('.flecha').first(), app.locator('.flecha').last()];
     for (const [flecha, extremo] of [[despues, botones.last()], [antes, botones.first()]] as const) {
       await quieta(app);
@@ -93,7 +93,7 @@ for (const ancho of [1440, 1000, 700, 360]) {
       await expect(extremo).toBeInViewport({ ratio: 0.98 });
     }
     // Con el tabulador, la activa no tapa a la que tiene el foco.
-    for (let i = 1; i < 14; i++) {
+    for (let i = 1; i < 15; i++) {
       await app.keyboard.press('Tab');
       if (i === 1) await botones.first().focus();
       await quieta(app);

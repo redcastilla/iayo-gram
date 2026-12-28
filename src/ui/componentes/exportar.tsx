@@ -4,6 +4,7 @@ import { FORMATOS, type Alcance, type PedidoExportacion } from '../../exportar/t
 import { codigoDe, type CodigoError } from '../../modelo/errores.ts';
 import type { FichaChat, ResumenChat } from '../../modelo/tipos.ts';
 import { pedir } from '../../worker/cliente.ts';
+import { aDia, enIso, extremosDe } from '../fechas.ts';
 import type { SesionLector } from '../lector.ts';
 import { nombreDeChat } from '../selector.ts';
 import { Icono } from '../iconos.tsx';
@@ -66,11 +67,6 @@ function Botones({ listo, alCerrar }: { listo: boolean; alCerrar: () => void }) 
   );
 }
 
-const DIA = 86_400;
-const enIso = (dia: number): string => new Date(dia * DIA * 1000).toISOString().slice(0, 10);
-/** Mientras se escribe, el campo puede estar vacío o tener un año a medias. */
-const aDia = (iso: string): number | null => (/^[1-9]\d{3}-\d\d-\d\d$/.test(iso) ? Date.parse(`${iso}T00:00Z`) / 1000 / DIA : null);
-
 /** Elige qué parte de un chat se exporta y en qué formatos. */
 export function ExportarChat({
   chat,
@@ -89,8 +85,8 @@ export function ExportarChat({
   alFallar: (codigo: CodigoError) => void;
   alCerrar: () => void;
 }) {
-  const { clave, mensajes, primera, ultima } = ficha;
-  const extremos = primera === null || ultima === null ? null : ([Math.floor(primera / DIA), Math.floor(ultima / DIA)] as const);
+  const { clave, mensajes } = ficha;
+  const extremos = extremosDe(ficha);
   const [tipo, setTipo] = useState<Alcance['tipo']>('todo');
   const [fechas, setFechas] = useState(extremos ? { desde: enIso(extremos[0]), hasta: enIso(extremos[1]) } : { desde: '', hasta: '' });
   const [eleccion, setEleccion] = useState(INICIAL);

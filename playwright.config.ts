@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import { existsSync } from 'node:fs';
 
-/** Chrome comparte motor con Edge: basta con repetir ahí los controles hechos a mano y las exportaciones. */
+/** Chrome comparte motor con Edge: basta con repetir ahí los controles hechos a mano, las exportaciones y el análisis. */
 const CHROME = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
@@ -20,6 +20,6 @@ export default defineConfig({
   use: { viewport: { width: 1280, height: 900 } },
   projects: [
     { name: 'edge', use: { channel: 'msedge' } },
-    ...(CHROME ? [{ name: 'chrome', testMatch: ['visor.spec.ts', 'exportar.spec.ts'], grepInvert: /100\.000|el diálogo/, use: { channel: 'chrome' } }] : []),
+    ...(CHROME ? [{ name: 'chrome', testMatch: ['visor.spec.ts', 'exportar.spec.ts', 'analisis.spec.ts'], grepInvert: /100\.000|el diálogo/, use: { channel: 'chrome' } }] : []),
   ],
 });
