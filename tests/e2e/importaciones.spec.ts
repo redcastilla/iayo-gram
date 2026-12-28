@@ -1,6 +1,6 @@
 import { chromium, expect, type Page } from '@playwright/test';
 import { readFileSync, renameSync } from 'node:fs';
-import { aJson, chat, mensaje } from '../sinteticos/generador.ts';
+import { aJson, chat, chatGrande, mensaje } from '../sinteticos/generador.ts';
 import { APP, CUENTA, crearCarpeta, crearZip } from './apoyo.ts';
 import { dato, soltar, test } from './base.ts';
 
@@ -459,4 +459,78 @@ test('la lista sobrevive a cerrar el navegador', async ({}, info) => {
   // Al cerrar el navegador se pierde el permiso: hace falta una pulsación.
   await expect(despues.page.getByRole('button', { name: 'Continuar con «Playa sintética»' })).toBeVisible();
   await despues.contexto.close();
+});
+
+test('tras recargar pide permiso una sola vez por importación, aunque se cancele o solo se exporte', async ({ app }, info) => {
+  const playa = crearCarpeta(info.outputPath('playa'), PLAYA);
+  const monte = crearCarpeta(info.outputPath('monte'), { ...MONTE, 'result.json': aJson(chatGrande(60_000)) });
+  await marcar(app, true);
+  await soltar(app, playa);
+  await expect(dato(app, 'titulo')).toHaveText('Playa sintética');
+  await expect(dato(app, 'permiso')).toHaveCount(0);
+  await otra(app);
+  await soltar(app, monte);
+  await expect(dato(app, 'categorias')).toBeVisible({ timeout: 20_000 });
+  const grande = (await dato(app, 'titulo').textContent())!;
+
+  // Como si el navegador hubiera retirado el permiso, y contando cada vez que se le pide.
+  await responder(app, 'prompt');
+  await app.reload();
+  await expect(dato(app, 'recuerdo')).toContainText('una vez por importación, la primera vez que la abras o la exportes');
+  await expect(dato(app, 'permiso')).toContainText('No vuelve a preguntar hasta que recargues');
+  const sinLeer = app.locator('.importacion', { hasText: 'Sin leer desde la última recarga' });
+  await expect(sinLeer).toHaveCount(2);
+  await permitir(app, playa);
+  await permitir(app, monte);
+  await app.evaluate(() => {
+    const p = FileSystemHandle.prototype as unknown as { requestPermission(o: object): Promise<string> };
+    const pedir = p.requestPermission;
+    const w = window as unknown as { pedidos: string[] };
+    w.pedidos = [];
+    p.requestPermission = function (this: FileSystemHandle, o) {
+      w.pedidos.push(this.name);
+      return pedir.call(this as never, o);
+    };
+  });
+  const pedidos = () => app.evaluate(() => (window as unknown as { pedidos: string[] }).pedidos);
+
+  // Se cancela al abrirla, cuando ya se está leyendo su contenido.
+  await abrirDe(app, grande);
+  await expect.poll(pedidos).toEqual(['monte']);
+  await expect(dato(app, 'progreso')).toContainText(/Buscando|Leyendo/);
+  await dato(app, 'progreso').getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dato(app, 'error')).toHaveText('Carga cancelada.');
+  await expect(sinLeer).toHaveCount(1);
+  await expect(dato(app, 'continuar')).toContainText('se abre sin volver a pedir permiso');
+
+  for (let i = 0; i < 2; i++) {
+    const descarga = app.waitForEvent('download');
+    await opcion(app, 'Playa sintética', 'Exportar adjuntos');
+    await descarga;
+    await expect(dato(app, 'nota-general')).toContainText('ZIP guardado');
+  }
+  await expect(sinLeer).toHaveCount(0);
+  await expect(dato(app, 'permiso')).toHaveCount(0);
+  await abrirDe(app, 'Playa');
+  await expect(app.locator('.tarjeta')).toHaveCount(2);
+  await abrirDe(app, grande);
+  await expect(dato(app, 'titulo')).toHaveText(grande, { timeout: 20_000 });
+  expect(await pedidos()).toEqual(['monte', 'playa']);
+});
+
+test('si los archivos cambian en el disco, avisa y al repetir los vuelve a leer', async ({ app }, info) => {
+  const playa = crearCarpeta(info.outputPath('playa'), PLAYA);
+  await marcar(app, true);
+  await soltar(app, playa);
+  await app.locator('.tarjeta .a-papelera').first().click();
+  await expect(app.locator('.tarjeta')).toHaveCount(1);
+  await otra(app);
+  await soltar(app, crearCarpeta(info.outputPath('monte'), MONTE));
+  await expect(dato(app, 'titulo')).toHaveText('Monte sintético');
+  crearCarpeta(playa, exportacion('Playa sintética', { 'photos/a.jpg': 'uno', 'photos/b.jpg': 'dos', 'photos/e.jpg': 'cinco' }));
+  await abrirDe(app, 'Playa');
+  await expect(dato(app, 'error')).toContainText('No se ha podido leer un archivo');
+  await abrirDe(app, 'Playa');
+  // Es otro contenido: la papelera de antes ya no vale.
+  await expect(app.locator('.tarjeta')).toHaveCount(3);
 });

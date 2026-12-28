@@ -88,6 +88,11 @@ export function PanelImportaciones({
         ) : (
           <p class="tenue">{lista.length ? textos.sinResultados : textos.vacia}</p>
         )}
+        {lista.some((i) => !i.archivos) && (
+          <p class="tenue pequeno" data-prueba="permiso">
+            {textos.pediran}
+          </p>
+        )}
         <Casilla recuerda={recuerda} alRecordar={alRecordar} />
       </div>
     </aside>
@@ -211,6 +216,7 @@ function Fila({
             </span>
             <span class="tenue">{textos.importada.replace('{detalle}', diaLocal(fecha))}</span>
             {periodo && <span class="tenue">{textos.periodo.replace('{detalle}', rangoDeDias(...periodo))}</span>}
+            {!importacion.archivos && <span class="tenue">{textos.porLeer}</span>}
             {sinRecordar && <span class="sin-recordar">{textos.sinRecordar}</span>}
           </button>
           <button

@@ -72,7 +72,7 @@ export function ZonaCarga({
             <span class="cortado">{t.inicio.continuar.replace('{detalle}', () => pendiente.nombre)}</span>
           </button>
           <p id="ayuda-continuar" class="tenue">
-            {t.inicio.ayudaContinuar}
+            {pendiente.archivos ? t.inicio.yaLeida : t.inicio.ayudaContinuar}
           </p>
         </div>
       )}

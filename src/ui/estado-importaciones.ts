@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ArchivoSuelto } from '../fuentes/coleccion.ts';
 import { puedeRecordar, type Elegido } from '../fuentes/manejadores.ts';
 import type { CodigoError } from '../modelo/errores.ts';
 import type { FichaChat } from '../modelo/tipos.ts';
@@ -91,6 +92,16 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     return { id: nueva.id, otroContenido: !!previa?.archivos && huella(previa.archivos) !== suya };
   }
 
+  /**
+   * Conserva en memoria lo que se acaba de leer del disco, aunque después se cancele o solo se exporte: así no
+   * se vuelve a pedir permiso hasta que se recargue la página. Devuelve si el contenido ha cambiado.
+   */
+  function conservar(id: string, archivos: ArchivoSuelto[]): boolean {
+    const antes = actual.current.find((i) => i.id === id)?.archivos;
+    poner(actual.current.map((i) => (i.id === id ? { ...i, archivos } : i)));
+    return !!antes && huella(antes) !== huella(archivos);
+  }
+
   /** Fechas del primer y el último mensaje: solo se conocen después de leer el chat. */
   function anotarPeriodo(id: string, { primera, ultima }: FichaChat) {
     const i = actual.current.find((una) => una.id === id);
@@ -137,5 +148,5 @@ export function useImportaciones(alFallar: (codigo: CodigoError) => void) {
     }
   }
 
-  return { lista, recuerda, cambiar, registrar, anotarPeriodo, marcarMensaje, quitar, activar, desactivar };
+  return { lista, recuerda, cambiar, registrar, conservar, anotarPeriodo, marcarMensaje, quitar, activar, desactivar };
 }

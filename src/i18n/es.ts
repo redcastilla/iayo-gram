@@ -20,6 +20,7 @@ export const es = {
     continuar: 'Continuar con «{detalle}»',
     regresar: 'Volver a «{detalle}»',
     ayudaContinuar: 'Es la última importación que abriste. El navegador puede pedirte permiso para volver a leerla.',
+    yaLeida: 'Es la última importación que abriste. Ya está leída: se abre sin volver a pedir permiso.',
     carpeta: 'Seleccionar carpeta',
     archivo: 'Seleccionar ZIP o archivos',
     ayuda: 'Elige la carpeta que contiene «result.json» o «messages.html». Si abres solo esos archivos, verás el chat sin adjuntos.',
@@ -54,7 +55,7 @@ export const es = {
   /** En la pantalla de inicio, según la casilla. */
   recuerdo: {
     desactivado: 'La aplicación no recuerda tus importaciones: al cerrar o recargar la página, la lista se vacía. Si quieres conservarla, activa la casilla «Recordar mis importaciones en este navegador».',
-    activado: 'Este navegador recuerda tu lista de importaciones. Para volver a una, púlsala en la lista y permite que se lea su carpeta o su ZIP.',
+    activado: 'Este navegador recuerda tu lista de importaciones, pero no su contenido. Al recargar o cerrar la página, Edge y Chrome pueden retirar el permiso de lectura y volver a pedírtelo una vez por importación, la primera vez que la abras o la exportes. Después no preguntan más hasta que recargues.',
     noDisponible: 'Este navegador no permite recordar importaciones: al cerrar o recargar la página, la lista se vacía.',
   },
   importaciones: {
@@ -64,6 +65,8 @@ export const es = {
     sinResultados: 'Ninguna importación coincide con la búsqueda.',
     importada: 'Importada el {detalle}',
     periodo: 'Mensajes: {detalle}',
+    porLeer: 'Sin leer desde la última recarga',
+    pediran: 'El navegador puede pedirte permiso, una vez por importación, al abrir o exportar las que están sin leer. No vuelve a preguntar hasta que recargues o cierres la página.',
     sinRecordar: 'No se recordará. Usa «Volver a elegir» en sus opciones.',
     opciones: 'Opciones de {detalle}',
     renombrar: 'Cambiar nombre',

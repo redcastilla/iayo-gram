@@ -35,6 +35,8 @@ JSON: el HTML trae menos datos.
   chat en la exportación. Nunca guarda textos, autores ni adjuntos.
 - Al volver o recargar, se abre sola la última importación si el navegador aún permite leerla. Si no, el botón
   «Continuar con…» vuelve a pedir ese permiso.
+- Edge y Chrome pueden retirar el permiso de lectura al recargar o cerrar la página. Entonces lo piden una vez por
+  importación, la primera vez que la abres o la exportas. Lo leído se conserva en memoria hasta la próxima recarga.
 - Los navegadores comparten ese espacio entre todos los HTML abiertos desde el disco: otro HTML local, abierto en el
   mismo navegador, podría ver las fechas, los nombres de la lista y de las carpetas, y esos
   identificadores. No actives la casilla en un equipo

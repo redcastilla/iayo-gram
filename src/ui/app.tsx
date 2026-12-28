@@ -75,7 +75,13 @@ export function App() {
     };
   }, []);
 
-  async function trabajar(tarea: (senal: AbortSignal) => Promise<Vista>) {
+  /** Importaciones cuyos archivos han cambiado en el disco: la próxima vez se vuelven a leer. */
+  const caducadas = useRef(new Set<string>());
+  const anotarFallo = (e: unknown, id: string | undefined) => {
+    if (id && codigoDe(e) === 'lectura_fallida') caducadas.current.add(id);
+  };
+
+  async function trabajar(tarea: (senal: AbortSignal) => Promise<Vista>, id?: string) {
     if (control.current) return;
     const actual = new AbortController();
     control.current = actual;
@@ -86,6 +92,7 @@ export function App() {
       comprobarCancelacion(actual.signal);
       setVista(siguiente);
     } catch (e) {
+      anotarFallo(e, id);
       setError(actual.signal.aborted ? 'cancelado' : codigoDe(e));
     } finally {
       control.current = null;
@@ -151,7 +158,7 @@ export function App() {
       const unico = await verChat(registrada.id, abierto, abierto.chats[0]!, senal);
       importaciones.anotarPeriodo(registrada.id, unico.ficha);
       return unico;
-    });
+    }, id);
   };
 
   /** Con el selector que da acceso duradero. Si se cierra sin elegir, no pasa nada. */
@@ -169,10 +176,13 @@ export function App() {
   };
 
   /** Lo ya leído en esta sesión o, si solo se recuerda dónde está, lo que haya ahora en el disco. */
-  const leer = async ({ archivos, manejador }: Importacion, senal: AbortSignal): Promise<Elegido> => ({
-    archivos: archivos ?? (await releer(manejador!, senal)),
-    manejador,
-  });
+  const leer = async ({ id, archivos, manejador }: Importacion, senal: AbortSignal): Promise<Elegido> => {
+    if (archivos && !(manejador && caducadas.current.has(id))) return { archivos, manejador };
+    const leidos = await releer(manejador!, senal);
+    caducadas.current.delete(id);
+    if (importaciones.conservar(id, leidos)) olvidarSesiones(id);
+    return { archivos: leidos, manejador };
+  };
 
   const reabrir = (i: Importacion) => {
     if (vista.tipo === 'inicio' && previa?.importacion === i.id && !control.current) regresar(previa);
@@ -225,6 +235,7 @@ export function App() {
       pedirZip({ ...peticion, nombre: i.nombre, cliente });
     } catch (e) {
       cliente.cerrar();
+      anotarFallo(e, i.id);
       if (senal.aborted) setNota(t.zip.cancelado);
       else setError(codigoDe(e));
     } finally {
@@ -319,8 +330,8 @@ export function App() {
               recuerda={recuerda}
               conImportaciones={lista.length > 0}
               titulo={titulo}
-              // Si ya se ha abierto en esta visita, basta con la lista.
-              pendiente={previa || pendiente?.archivos ? undefined : pendiente}
+              // Con algo abierto en esta visita, lo útil es volver a ello.
+              pendiente={previa ? undefined : pendiente}
               alContinuar={reabrir}
               abierta={previa && nombreAbierto(previa)}
               alRegresar={() => previa && regresar(previa)}
