@@ -12,9 +12,12 @@ que se abre con doble clic. Todo se procesa en tu equipo, sin servidor, sin anal
 1. En Telegram Desktop, abre el chat, pulsa el menú de los tres puntos y elige «Exportar historial del chat». Para la
    cuenta completa, ve a «Ajustes > Avanzado > Exportar datos de Telegram».
 2. Elige el formato JSON y marca los adjuntos que quieras conservar. También sirve el HTML, pero trae menos datos.
-3. Abre `index.html` en Edge, Chrome o Firefox y arrastra la carpeta exportada, o su ZIP.
+3. Descarga `IAyo-Gram.html` desde [Releases](https://github.com/redcastilla/iayo-gram/releases/latest). No hay que instalar
+   nada.
+4. Ábrelo con doble clic en Edge, Chrome o Firefox y arrastra la carpeta exportada, o su ZIP.
 
-El archivo `index.html` se genera con los pasos de [Desarrollo](#desarrollo).
+El `index.html` que ves en la raíz de este repositorio es código fuente: si lo abres directamente, no funciona.
+Las notas de cada versión incluyen la huella SHA-256 del archivo, para comprobar tu copia.
 
 ## Qué hace
 
@@ -130,6 +133,7 @@ npm install
 npm test             # tests unitarios
 npm run build        # genera dist/index.html
 npm run test:e2e     # prueba dist/index.html en Edge, Chrome y Firefox
+npm run publicar     # genera también dist/IAyo-Gram.html y las notas de la versión, con su huella
 node scripts/capturas.mts          # rehace las capturas, con un chat inventado
 node scripts/ejemplo-informe.mts   # crea un informe técnico de ejemplo
 ```
@@ -140,8 +144,11 @@ exportación real en el repositorio ni en un aviso de error.
 ## English summary
 
 IAyo Gram is a local manager for conversations exported from Telegram Desktop (JSON or HTML; a single chat or a full
-account; folder or ZIP). It is one HTML file that you open with a double click: no server, no analytics, no network
-requests.
+account; folder or ZIP). It is one HTML file: no server, no analytics, no network requests.
+
+**To use it**, download `IAyo-Gram.html` from [Releases](https://github.com/redcastilla/iayo-gram/releases/latest) and open it
+with a double click in Edge, Chrome or Firefox. There is nothing to install. The `index.html` in the root of this
+repository is source code and does not work if you open it directly.
 
 - Read and search chats with their formatting, replies, reactions, polls and attachments, even with 100,000 messages.
 - Browse photos, videos, voice messages, stickers, documents and links, and download them as a ZIP.
@@ -151,14 +158,18 @@ requests.
   English. The translations have not been reviewed by native speakers.
 - By default nothing is saved in the browser. An optional checkbox remembers your list of imports, never your messages.
 
-To build it, run `npm install` and `npm run build`; the result is `dist/index.html`. The code is under the MIT licence.
+To build it from source, run `npm install` and `npm run build`; the result is `dist/index.html`. When reporting an issue,
+never attach a real export. The code is under the MIT licence.
 The IAyo name and logo are not covered by it. This project is not affiliated with Telegram.
 
 ## Licencia
 
 Código bajo licencia [MIT](LICENSE). Los avisos de terceros están en
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) y, dentro de la aplicación, en «Licencias», al pie. Las funciones y la
-estructura parten de [WhatsApp Media Extractor](https://github.com/sirvishiny/whatsApp-media-extractor). El nombre y el logotipo de IAyo no se ceden con la
-licencia del código.
+estructura parten de [WhatsApp Media Extractor](https://github.com/sirvishiny/whatsApp-media-extractor) de
+[Jordi Sirvent](https://www.linkedin.com/in/sirvi/). El nombre y el logotipo de IAyo no se ceden con la licencia del código.
 
-IAyo Gram es un proyecto de [IAyo](https://iayo.es) y no está afiliado a Telegram.
+IAyo Gram no está afiliado a Telegram.
+
+Un proyecto del hub [IAyo](https://iayo.es) desarrollado por [Eladio Llamas](https://eladiollamas.com) en colaboración con
+[Claude](https://claude.com)

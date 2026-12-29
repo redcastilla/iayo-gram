@@ -1,10 +1,11 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import licencia from '../../../LICENSE?raw';
 import logotipo from '../../../marca/iayo-logotipo.png?inline';
 import avisos from '../../../THIRD_PARTY_NOTICES.txt?raw';
 import { CODIGOS, IDIOMAS, type Idioma } from '../../i18n/idiomas.ts';
 import { t } from '../../i18n/indice.ts';
-import { VERSION } from '../../version.ts';
+import { VERSION, WEB, WEB_AUTOR, WEB_CLAUDE } from '../../version.ts';
 import { Icono, conAyuda } from '../iconos.tsx';
 import { idiomaDe, type Preferencias } from '../preferencias.ts';
 import { Dialogo } from './dialogo.tsx';
@@ -67,16 +68,27 @@ export function Cabecera({
   );
 }
 
+const externo = (href: string, texto: ComponentChildren) => (
+  <a href={href} target="_blank" rel="noopener noreferrer">
+    {texto}
+  </a>
+);
+
+/** Quién lo hace, con sus enlaces en el orden que pida cada idioma. */
+function Autoria() {
+  const enlaces: Record<string, ComponentChildren> = {
+    '{iayo}': externo(WEB, <IAyo />),
+    '{autor}': externo(WEB_AUTOR, 'Eladio Llamas'),
+    '{claude}': externo(WEB_CLAUDE, 'Claude'),
+  };
+  return <p>{t.pie.proyecto.split(/(\{\w+\})/).map((parte) => enlaces[parte] ?? parte)}</p>;
+}
+
 export function Pie() {
   const [abiertas, setAbiertas] = useState(false);
   return (
     <footer class="pie">
-      <p>
-        {t.pie.proyecto}{' '}
-        <a href="https://iayo.es" target="_blank" rel="noopener noreferrer">
-          <IAyo />
-        </a>
-      </p>
+      <Autoria />
       <p>{t.pie.afiliacion}</p>
       <button type="button" class="enlace" data-prueba="licencias" onClick={() => setAbiertas(true)}>
         {t.pie.licencias}

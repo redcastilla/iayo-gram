@@ -22,9 +22,15 @@ const RUTA =
   );
 
 // Dos Firefox arrancando a la vez, junto a los demás navegadores, pueden agotar el tiempo.
-test.describe.configure({ mode: 'serial', timeout: 90_000 });
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 type Objeto = Record<string, unknown>;
+
+/**
+ * Lo que Firefox apunta en la consola al cancelar una lectura, aunque el código recoja la cancelación. La aplicación las
+ * cancela al salir de una vista: con el equipo cargado, aún puede haber miniaturas a medias.
+ */
+const CANCELADA = /ReadableStream.*"AbortError: The operation was aborted\. "/;
 
 class Firefox {
   private siguiente = 0;
@@ -41,7 +47,7 @@ class Firefox {
       const m = JSON.parse(String(data)) as { id?: number; type: string; result: Objeto; error?: string; message?: string; method?: string; params: Objeto };
       if (m.id === undefined) {
         const url = (m.params['request'] as Objeto | undefined)?.['url'];
-        if (m.method === 'log.entryAdded') this.eventos.push(`${m.params['level']}: ${m.params['text']}`);
+        if (m.method === 'log.entryAdded' && !CANCELADA.test(String(m.params['text']))) this.eventos.push(`${m.params['level']}: ${m.params['text']}`);
         else if (typeof url === 'string' && !/^(file|blob|data):/.test(url)) this.eventos.push(`red: ${url}`);
         return;
       }
@@ -236,20 +242,21 @@ test('Firefox: videomensaje con controles propios y categorías en una fila', as
       await f.orden('browsingContext.setViewport', { context: f.contexto, viewport: { width, height } });
       await f.elegir('[data-prueba="archivo"]', zip);
       await expect.poll(() => f.evaluar(`document.querySelectorAll('.tarjeta').length`)).toBe(2);
-      expect(await f.evaluar(`new Set([...document.querySelectorAll('.categorias-tira button')].map((b) => b.getBoundingClientRect().top)).size`)).toBe(1);
-      expect(
-        await f.evaluar(`(() => { const t = document.querySelector('.categorias-tira'); return (t.scrollWidth > t.clientWidth + 1 ? 2 : 0) === document.querySelectorAll('.flecha').length })()`),
+      await expect.poll(() => f.evaluar(`new Set([...document.querySelectorAll('.categorias-tira button')].map((b) => b.getBoundingClientRect().top)).size`)).toBe(1);
+      // Las flechas y los controles se colocan un instante después de aparecer.
+      await expect.poll(() =>
+        f.evaluar(`(() => { const t = document.querySelector('.categorias-tira'); return (t.scrollWidth > t.clientWidth + 1 ? 2 : 0) === document.querySelectorAll('.flecha').length })()`),
       ).toBe(true);
 
       await f.pulsar('.tarjeta-vista');
       await expect.poll(() => f.evaluar(`!!document.querySelector('.circulo video')`)).toBe(true);
-      // Con el equipo cargado, Firefox tarda en leer el vídeo.
+      // Con el equipo cargado, Firefox tarda en leer el vídeo y en empezar a moverlo.
       await expect.poll(async () => Math.round(Number(await video('duration'))), { timeout: 20_000 }).toBe(4);
-      expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().top >= document.querySelector('.circulo').getBoundingClientRect().bottom`)).toBe(true);
-      expect(await f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().bottom <= innerHeight`)).toBe(true);
+      await expect.poll(() => f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().top >= document.querySelector('.circulo').getBoundingClientRect().bottom`)).toBe(true);
+      await expect.poll(() => f.evaluar(`document.querySelector('.mandos').getBoundingClientRect().bottom <= innerHeight`)).toBe(true);
       await f.tecla(' ');
       await expect.poll(() => video('paused')).toBe(false);
-      await expect.poll(async () => Number(await video('currentTime'))).toBeGreaterThan(0.2);
+      await expect.poll(async () => Number(await video('currentTime')), { timeout: 20_000 }).toBeGreaterThan(0.2);
       await f.tecla(' ');
       await expect.poll(() => video('paused')).toBe(true);
       await f.pulsar('.circulo');

@@ -257,8 +257,9 @@ tbody th, td { padding: .55rem 0; border-top: 1px solid var(--borde); }
 tbody th, thead th { hyphens: auto; overflow-wrap: anywhere; }
 td, thead th:not(:first-child) { padding-left: .6rem; }
 
-.pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; }
-.pie a { color: var(--azul); text-decoration: none; }
+.pie { padding: 1.25rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem 1.25rem; border-top: 1px solid var(--borde); background: var(--superficie); color: var(--texto-tenue); font-size: .95rem; text-align: center; }
+.pie p { text-wrap: balance; }
+.pie a { color: var(--azul); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .pie > .enlace { min-height: 0; font-weight: 400; font-size: inherit; }
 .pie > .enlace:hover { text-decoration: underline; }
 .pie a:hover, .pie a:focus-visible { text-decoration: underline; }

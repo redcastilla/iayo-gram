@@ -166,7 +166,7 @@ test('cambiar de idioma conserva el chat, la selección y la papelera, y lo expo
 const desbordes = (app: Page) =>
   app.evaluate(() => {
     const mal = document.documentElement.scrollWidth > innerWidth ? ['la página se desplaza a los lados'] : [];
-    for (const e of document.querySelectorAll<HTMLElement>('main button, main .boton, dialog button, .cabecera *')) {
+    for (const e of document.querySelectorAll<HTMLElement>('main button, main .boton, dialog button, .cabecera *, .pie *')) {
       if (e.closest('.solo-lectores, .deslizable, .categorias-tira, select') || e.matches('.saltar, select') || !e.offsetParent) continue;
       const { left, right } = e.getBoundingClientRect();
       if (left < -1 || right > innerWidth + 1) mal.push(`fuera: ${e.textContent}`);
@@ -179,7 +179,13 @@ for (const idioma of CODIGOS) {
   test(`en ${idioma} cabe todo en un móvil estrecho`, async ({ app }, info) => {
     await app.setViewportSize({ width: 320, height: 640 });
     await elegir(app, idioma);
-    expect.soft(await desbordes(app), 'inicio').toEqual([]);
+    expect(await app.locator('.pie a').allTextContents()).toEqual(['IAyo', 'Eladio Llamas', 'Claude']);
+    await expect(app.locator('.pie')).not.toContainText('{');
+    // También en una ventana de escritorio estrecha.
+    for (const width of [768, 480, 320]) {
+      await app.setViewportSize({ width, height: 640 });
+      expect.soft(await desbordes(app), `inicio a ${width}`).toEqual([]);
+    }
     await dato(app, 'carpeta').setInputFiles(crearCarpeta(info.outputPath('chat'), { 'result.json': aJson(CONVERSACION), ...ADJUNTOS_CONVERSACION }));
     const pestanas = dato(app, 'categorias').locator('.categorias-tira button');
     await expect(pestanas.first()).toBeVisible();

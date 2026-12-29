@@ -140,10 +140,12 @@ test('explica qué se puede hacer, cumple el contraste AA y no carga nada de fue
   await expect(dato(app, 'funciones').getByRole('heading')).toHaveText(['Leer y buscar', 'Galería', 'Exportar', 'Analizar']);
   await expect(app.locator('.local')).toContainText('Todo se queda en tu equipo');
   // El enlace sigue ahí, pero ni la dirección ni el subrayado se ven.
-  await expect(app.locator('.pie p').first()).toHaveText('Un proyecto de IAyo');
-  await expect(app.locator('.pie a')).toHaveCSS('text-decoration-line', 'none');
+  await expect(app.locator('.pie p').first()).toHaveText('Un proyecto del hub IAyo desarrollado por Eladio Llamas en colaboración con Claude');
   await expect(app.locator('.pie')).toContainText('No está afiliado a Telegram.');
-  await expect(app.locator('.pie a')).toHaveAttribute('href', 'https://iayo.es');
+  const enlaces = await app.locator('.pie a').evaluateAll((as) => as.map((a) => [a.textContent, ...['href', 'target', 'rel'].map((x) => a.getAttribute(x)), getComputedStyle(a).textDecorationLine]));
+  expect(enlaces).toEqual(
+    [['IAyo', 'https://iayo.es'], ['Eladio Llamas', 'https://eladiollamas.com'], ['Claude', 'https://claude.com']].map((e) => [...e, '_blank', 'noopener noreferrer', 'none']),
+  );
   const flojos = await app.evaluate(() => {
     const canales = (c: string) => c.match(/[\d.]+/g)!.map(Number);
     const luz = (c: string) => {

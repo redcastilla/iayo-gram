@@ -771,7 +771,7 @@ export const de: Textos = {
     desconocido: 'Ein unerwarteter Fehler ist aufgetreten.',
   },
   pie: {
-    proyecto: 'Ein Projekt von',
+    proyecto: 'Ein Projekt des Hubs {iayo}, entwickelt von {autor} in Zusammenarbeit mit {claude}',
     afiliacion: 'Nicht mit Telegram verbunden.',
     licencias: 'Lizenzen',
   },

@@ -771,7 +771,7 @@ export const ca: Textos = {
     desconocido: 'S’ha produït un error inesperat.',
   },
   pie: {
-    proyecto: 'Un projecte de',
+    proyecto: 'Un projecte del hub {iayo} desenvolupat per {autor} en col·laboració amb {claude}',
     afiliacion: 'No està afiliat a Telegram.',
     licencias: 'Llicències',
   },

@@ -771,7 +771,7 @@ export const it: Textos = {
     desconocido: 'Si è verificato un errore imprevisto.',
   },
   pie: {
-    proyecto: 'Un progetto di',
+    proyecto: 'Un progetto dell’hub {iayo} sviluppato da {autor} in collaborazione con {claude}',
     afiliacion: 'Non affiliato a Telegram.',
     licencias: 'Licenze',
   },

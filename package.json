@@ -13,6 +13,7 @@
     "dev": "vite",
     "tipos": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
+    "publicar": "npm run build && node scripts/publicar.mts",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test"
   },

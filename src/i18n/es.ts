@@ -786,7 +786,7 @@ export const es = {
     desconocido: 'Ha ocurrido un error inesperado.',
   } satisfies Record<CodigoError, string>,
   pie: {
-    proyecto: 'Un proyecto de',
+    proyecto: 'Un proyecto del hub {iayo} desarrollado por {autor} en colaboración con {claude}',
     afiliacion: 'No está afiliado a Telegram.',
     licencias: 'Licencias',
   },

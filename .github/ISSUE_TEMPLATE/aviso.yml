@@ -1,0 +1,45 @@
+name: Error o sugerencia · Bug or suggestion
+description: Cuenta qué ha pasado o qué mejorarías, sin adjuntar conversaciones reales.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No adjuntes exportaciones reales**: ni `result.json`, ni `messages.html`, ni su ZIP, ni los archivos del chat. Tampoco los documentos o informes creados con ellos, ni capturas en las que se lean mensajes, nombres o teléfonos. Este aviso es público, y en un chat hay datos de otras personas.
+
+        Si hace falta un ejemplo, crea un chat de prueba con mensajes inventados.
+
+        ---
+
+        **Do not attach real exports**, documents created from them, or screenshots showing messages, names or phone numbers. This issue is public. If an example is needed, use a test chat with made-up messages.
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Qué ha pasado o qué propones · What happened, or what you suggest
+      description: Si es un error, indica los pasos y el texto del mensaje que aparece, sin datos del chat.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de IAyo Gram · Version
+      description: Se ve en «Licencias», al pie de la aplicación.
+  - type: input
+    id: navegador
+    attributes:
+      label: Navegador y sistema · Browser and system
+      placeholder: Edge 143, Windows 11
+  - type: dropdown
+    id: formato
+    attributes:
+      label: Formato de la exportación · Export format
+      options:
+        - JSON
+        - HTML
+        - No aplica · Not applicable
+  - type: checkboxes
+    id: privacidad
+    attributes:
+      label: Privacidad · Privacy
+      options:
+        - label: No he adjuntado exportaciones reales ni datos de otras personas. · I have not attached real exports or other people's data.
+          required: true

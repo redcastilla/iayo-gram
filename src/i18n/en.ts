@@ -771,7 +771,7 @@ export const en: Textos = {
     desconocido: 'An unexpected error has occurred.',
   },
   pie: {
-    proyecto: 'A project by',
+    proyecto: 'A project of the {iayo} hub, developed by {autor} in collaboration with {claude}',
     afiliacion: 'Not affiliated with Telegram.',
     licencias: 'Licences',
   },

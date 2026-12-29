@@ -62,6 +62,7 @@ for (const tema of TEMAS) {
     }
     await dato(app, 'licencias').click();
     await expect(dato(app, 'dialogo-licencias')).toContainText('Copyright (c) 2015 Bodymovin');
+    await expect(dato(app, 'dialogo-licencias')).toContainText('Copyright (c) 2026 Eladio Llamas (IAyo)');
     await revisar(app, 'licencias');
     await app.keyboard.press('Escape');
     await app.locator('.importacion-fila .redondo').first().click();

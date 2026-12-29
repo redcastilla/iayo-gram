@@ -771,7 +771,7 @@ export const fr: Textos = {
     desconocido: 'Une erreur inattendue s’est produite.',
   },
   pie: {
-    proyecto: 'Un projet signé',
+    proyecto: 'Un projet du hub {iayo} développé par {autor} en collaboration avec {claude}',
     afiliacion: 'Non affilié à Telegram.',
     licencias: 'Licences',
   },
